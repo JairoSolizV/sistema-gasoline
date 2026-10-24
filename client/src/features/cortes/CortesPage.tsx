@@ -79,7 +79,7 @@ export function CortesPage() {
             </thead>
             <tbody>
               {cortes.map((c) => {
-                const badge = badgeEstadoCorte(c.estado);
+                const badge = badgeEstadoCorte(c.estado, c.historico);
                 const progreso =
                   c.operacionesTotal > 0
                     ? Math.round((c.operacionesAsignadas / c.operacionesTotal) * 100)

@@ -1,7 +1,7 @@
 // Reportes para analizar después (docs/PLAN_DIDACTICO_REPORTES.md). Solo
 // lectura: arma resúmenes por mes, cliente, modelo y proveedor con lo que ya
 // está registrado. No toca ningún pago.
-import {
+import { textoCodigoCorte,
   calcularMargen,
   dateADia,
   esInsumoDeEmpaque,
@@ -119,7 +119,8 @@ export const reportesService = {
         const mano = d.rubros.filter((x) => x.rubro === 'costura' || x.rubro === 'empaque').reduce((a, x) => a + (x.real ?? 0), 0);
         return {
           id: c.id,
-          codigo: c.codigo,
+          codigo: textoCodigoCorte(c.codigo, c.subcodigo),
+          _numero: c.codigo * 100 + c.subcodigo, // para ordenar: 28-1 después del 28
           modelo: c.version.modelo.nombre,
           prendas: c.cantidadTotal,
           inicio: diaEnBolivia(f.fechaInicio),
@@ -131,7 +132,7 @@ export const reportesService = {
           _cierre: f.fechaCierre,
         };
       })
-      .sort((a, b) => b.codigo - a.codigo);
+      .sort((a, b) => b._numero - a._numero);
     const meses = mesesDe(r).map((mes) => {
       const cerr = cortes.filter((c) => c._cierre && enRango(c._cierre) && mesDe(c._cierre) === mes);
       return {
@@ -151,7 +152,7 @@ export const reportesService = {
     }
     return {
       meses,
-      cortes: cortes.map(({ _inicio, _cierre, ...c }) => c),
+      cortes: cortes.map(({ _inicio, _cierre, _numero, ...c }) => c),
       modelos: [...modelos].map(([modelo, x]) => ({ modelo, ...x })).sort((a, b) => b.prendas - a.prendas),
     };
   },

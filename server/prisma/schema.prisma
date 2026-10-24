@@ -151,7 +151,13 @@ model Corte {
   modeloVersionId String
   // Numeración del corte (N° 1, 2, 3…): automática (máximo + 1) si no se
   // indica, editable, nunca repetida. Informativo; no entra al cálculo.
-  codigo          Int              @unique
+  // subcodigo = parte del corte (28-1 → codigo 28, subcodigo 1; 0 = sin parte).
+  codigo          Int
+  subcodigo       Int              @default(0)
+  // Corte histórico del catálogo de producción (docs/PLAN_CORTES_CATALOGO.md):
+  // ya se pagó fuera del sistema; queda cerrado, sin asignaciones ni servicio
+  // de corte, y el sistema le bloquea todo lo que genera pagos.
+  historico       Boolean          @default(false)
   tallas         Json // referencia visual; NO entra al cálculo
   cortePorTalla   Json
   plusPorTalla    Json
@@ -202,6 +208,7 @@ model Corte {
   pedidos         Pedido[] // tablero de dinero: pedidos que se producen con este corte
   despachos       DespachoLinea[] // prendas de este corte que salieron del depósito
 
+  @@unique([codigo, subcodigo])
   @@index([estado, fechaCierre])
 }
 

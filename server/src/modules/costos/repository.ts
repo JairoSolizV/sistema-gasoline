@@ -213,6 +213,8 @@ export const costosRepository = {
       select: {
         id: true,
         codigo: true,
+        subcodigo: true,
+        historico: true,
         estado: true,
         paso: true,
         pasoDesde: true,

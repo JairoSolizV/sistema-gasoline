@@ -115,11 +115,12 @@ export interface ServicioCorteDTO {
 
 export interface CorteResumenDTO {
   id: string;
-  codigo: number; // numeración del corte (N° 23), única
+  codigo: string; // numeración del corte para mostrar: "23" o "28-1" (única)
   modeloNombre: string;
   numeroVersion: number;
   cantidadTotal: number;
   estado: EstadoCorte;
+  historico: boolean; // del catálogo de producción, ya pagado fuera: no genera pagos
   paso: PasoCorte; // dónde está físicamente (en mesa, costura, lavandería…)
   pasoDesde: string; // ISO
   fechaInicio: string;
@@ -138,7 +139,12 @@ export interface TotalPorOperarioDTO {
 
 export interface CorteDetalleDTO {
   id: string;
-  codigo: number; // numeración del corte (N° 23), única
+  codigo: string; // numeración del corte para mostrar: "23" o "28-1" (única)
+  codigoNumero: number; // el número (28 de "28-1"), para editarlo
+  subcodigo: number; // la parte (1 de "28-1"); 0 = sin parte
+  // corte histórico del catálogo de producción: ya se pagó fuera del sistema,
+  // queda cerrado y no genera ningún pago (docs/PLAN_CORTES_CATALOGO.md)
+  historico: boolean;
   modeloVersionId: string;
   modeloNombre: string;
   numeroVersion: number;

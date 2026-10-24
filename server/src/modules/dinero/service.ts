@@ -2,7 +2,7 @@
 // liquidación, compras y costos fijos; guarda solo clientes, pedidos,
 // despachos, cobros y pagos a proveedores.
 import type { Configuracion } from '@prisma/client';
-import {
+import { textoCodigoCorte,
   bsAUsd,
   costoDeCantidad,
   dateADia,
@@ -90,7 +90,8 @@ async function cortesDinero(): Promise<CorteDineroDTO[]> {
   const precioPedido = new Map(
     pedidos.filter((p) => p.corteId && p.estado !== 'cancelado').map((p) => [p.corteId!, p.precioDocenaUsd]),
   );
-  return cortes.map((c) => {
+  // los históricos del catálogo ya se vendieron por fuera: no son plata en depósito
+  return cortes.filter((c) => !c.historico).map((c) => {
     const f = fichaDeCorte(c, fichas);
     const d = costoRealCorte(c, f, config);
     const sinDevolver = c.envios.filter((e) => !e.fechaDevolucion);
@@ -106,7 +107,7 @@ async function cortesDinero(): Promise<CorteDineroDTO[]> {
     const ventaUsd = docena != null ? totalPorDocena(disponibles, docena) : null;
     return {
       corteId: c.id,
-      codigo: c.codigo,
+      codigo: textoCodigoCorte(c.codigo, c.subcodigo),
       modeloNombre: c.version.modelo.nombre,
       etapa,
       prendas: c.cantidadTotal,
@@ -171,7 +172,7 @@ function aPedidoDTO(p: PedidoConDatos, costoPrenda: number): PedidoDTO {
     costo: p.prendas * costoPrenda,
     fechaEntrega: p.fechaEntrega ? dateADia(p.fechaEntrega) : null,
     estado: p.estado,
-    corte: p.corte,
+    corte: p.corte && { id: p.corte.id, codigo: textoCodigoCorte(p.corte.codigo, p.corte.subcodigo) },
     notas: p.notas,
   };
 }
@@ -186,7 +187,7 @@ function aDespachoDTO(d: DespachoConDatos): DespachoDTO {
     notas: d.notas,
     lineas: d.lineas.map((l) => ({
       id: l.id,
-      corte: l.corte,
+      corte: l.corte && { id: l.corte.id, codigo: textoCodigoCorte(l.corte.codigo, l.corte.subcodigo) },
       ficha: l.ficha,
       descripcion: l.descripcion,
       detalle: l.detalle,
@@ -537,6 +538,7 @@ export const dineroService = {
     const avisos: string[] = [];
     const lista: CorteEnCaminoDTO[] = [];
     for (const c of cortes) {
+      if (c.historico) continue; // ya se vendieron por fuera
       const disponibles = c.cantidadTotal - (despachadas.get(c.id) ?? 0);
       if (disponibles <= 0) continue; // ya se entregó todo
       const f = fichaDeCorte(c, fichas);
@@ -559,7 +561,7 @@ export const dineroService = {
       const docena = precioPedido.get(c.id) ?? (f ? calcularFicha(f, config, fijo).ventaDocenaUsd : null);
       const valeUsd = docena != null ? totalPorDocena(c.paso === 'deposito' ? disponibles : c.cantidadTotal, docena) : null;
       const dias = Math.max(0, Math.floor((Date.now() - c.pasoDesde.getTime()) / 86_400_000));
-      if (!f) avisos.push(`COD ${c.codigo}: su modelo no tiene ficha de costo, faltan los insumos y el precio.`);
+      if (!f) avisos.push(`COD ${textoCodigoCorte(c.codigo, c.subcodigo)}: su modelo no tiene ficha de costo, faltan los insumos y el precio.`);
       lista.push({
         corteId: c.id,
         codigo: c.codigo,

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { formatBs } from '@taller/shared';
+import { formatBs, leerCodigoCorte } from '@taller/shared';
 import { useModelos } from '../../api/modelos';
 import { useAbrirCorte, useCrearCorte, useSiguienteCodigo } from '../../api/cortes';
 import { ErrorApi } from '../../api/client';
@@ -55,11 +55,14 @@ export function NuevoCortePage() {
     if (cantidadTotal < 1) return setErrorLocal('El corte debe tener al menos una prenda');
     const t = validarTendido(tendido);
     if (!t.ok) return setErrorLocal(t.error);
+    // "28" o "28-1" (una parte del corte 28); vacío → el server numera solo (mayor + 1)
+    const cod = codigo.trim() === '' ? null : leerCodigoCorte(codigo);
+    if (codigo.trim() !== '' && !cod) return setErrorLocal('COD inválido: un número, o número-parte (ej. 28-1)');
 
     const detalle = await crear.mutateAsync({
       modeloVersionId: version.id,
-      // vacío → el server numera solo (mayor + 1)
-      codigo: codigo === '' ? undefined : parseInt(codigo, 10),
+      codigo: cod?.codigo,
+      subcodigo: cod?.subcodigo ?? 0,
       tallas: usadas.map((f) => entero(f.talla)),
       cortePorTalla: usadas.map((f) => entero(f.corte)),
       plusPorTalla: usadas.map((f) => entero(f.plus)),
@@ -155,9 +158,9 @@ export function NuevoCortePage() {
               </label>
               <input
                 value={codigo}
-                onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
-                inputMode="numeric"
+                onChange={(e) => setCodigo(e.target.value.replace(/[^\d-]/g, ''))}
                 placeholder={siguiente ? String(siguiente.codigo) : 'automático'}
+                title="Un número, o número-parte para otra parte de un corte (ej. 28-1)"
                 className="mono w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-acento"
               />
             </div>

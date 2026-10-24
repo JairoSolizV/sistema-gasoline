@@ -27,7 +27,9 @@ export function etiquetaGrupo(ops: CorteOperacionDTO[]) {
   return { texto: 'En progreso', ...ESTILO_ESTADO_OP.progreso, ok };
 }
 
-export function badgeEstadoCorte(estado: EstadoCorte) {
+/** Estado del corte; un histórico del catálogo se marca aparte (no paga). */
+export function badgeEstadoCorte(estado: EstadoCorte, historico = false) {
+  if (historico) return { texto: 'Histórico', color: '#6b4fa8', bg: '#f3effb', border: '#d9cdf0' };
   if (estado === 'abierto') return { texto: 'Abierto', ...ESTILO_ESTADO_OP.asignada };
   if (estado === 'cerrado') return { texto: 'Cerrado', ...ESTILO_ESTADO_OP.sin_asignar };
   return { texto: 'Borrador', ...ESTILO_ESTADO_OP.progreso };

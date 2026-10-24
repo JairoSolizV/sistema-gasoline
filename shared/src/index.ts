@@ -1,4 +1,5 @@
 export * from './money.js';
+export * from './codigoCorte.js';
 export * from './medidas.js';
 export * from './dias.js';
 export * from './sueldo.js';

@@ -6,6 +6,7 @@ import {
   ETIQUETA_ROL,
   formatBs,
   formatMetros,
+  leerCodigoCorte,
   ROLES_COSTURA,
   SERVICIOS_EXTERNOS,
   type CorteDetalleDTO,
@@ -161,9 +162,10 @@ function ModalCodigo({ corte, onCerrar }: { corte: CorteDetalleDTO; onCerrar: ()
 
   const guardar = async () => {
     setErrorLocal(null);
-    const codigo = parseInt(valor, 10);
-    if (!(codigo >= 1)) return setErrorLocal('Ingresá un número mayor a 0');
-    await editar.mutateAsync({ corteId: corte.id, input: { codigo } });
+    // "28" o "28-1" (una parte del corte 28)
+    const cod = leerCodigoCorte(valor);
+    if (!cod) return setErrorLocal('Ingresá un número mayor a 0, o número-parte (ej. 28-1)');
+    await editar.mutateAsync({ corteId: corte.id, input: cod });
     onCerrar();
   };
 
@@ -176,9 +178,8 @@ function ModalCodigo({ corte, onCerrar }: { corte: CorteDetalleDTO; onCerrar: ()
       <label className="mt-4 mb-1 block text-sm font-medium">COD</label>
       <input
         value={valor}
-        onChange={(e) => setValor(e.target.value.replace(/\D/g, ''))}
+        onChange={(e) => setValor(e.target.value.replace(/[^\d-]/g, ''))}
         onKeyDown={(e) => e.key === 'Enter' && guardar()}
-        inputMode="numeric"
         autoFocus
         className="mono w-40 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-acento"
       />
@@ -264,7 +265,7 @@ export function CorteDetallePage() {
     : `Falta registrar del servicio de corte: ${faltaServicio
         .map((p) => ETIQUETA_PROCESO[p].toLowerCase())
         .join(', ')}`;
-  const badge = badgeEstadoCorte(corte.estado);
+  const badge = badgeEstadoCorte(corte.estado, corte.historico);
   const costoExternos = SERVICIOS_EXTERNOS.reduce((a, s) => a + corte.costoExternos[s], 0);
 
   return (
@@ -293,6 +294,13 @@ export function CorteDetallePage() {
               {badge.texto}
             </span>
           </h1>
+          {corte.historico && (
+            <p className="mt-2 max-w-2xl rounded-lg border border-[#d9cdf0] bg-[#f3effb] px-3 py-2 text-xs text-[#4f3a80]">
+              Corte histórico del catálogo de producción: ya se pagó fuera del sistema. Queda cerrado y{' '}
+              <strong>no genera ningún pago</strong> (ni costura, ni servicio de corte, ni envíos). Sirve
+              para costos, stock y el historial.
+            </p>
+          )}
           <p className="mt-1 text-sm text-gray-500">
             <span className="mono font-semibold text-gray-700">COD {corte.codigo}</span>{' '}
             <button

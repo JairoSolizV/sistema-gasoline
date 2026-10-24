@@ -31,13 +31,13 @@ export interface PedidoDTO {
   costo: number; // Bs: prendas × costo
   fechaEntrega: string | null;
   estado: EstadoPedido;
-  corte: { id: string; codigo: number } | null;
+  corte: { id: string; codigo: string } | null;
   notas: string | null;
 }
 
 export interface DespachoLineaDTO {
   id: string;
-  corte: { id: string; codigo: number } | null;
+  corte: { id: string; codigo: string } | null;
   ficha: { id: string; nombre: string } | null;
   descripcion: string;
   detalle: string | null; // talla y color si no fue surtido
@@ -98,7 +98,7 @@ export type EtapaCorte = 'produccion' | 'servicios' | 'deposito';
 
 export interface CorteDineroDTO {
   corteId: string;
-  codigo: number;
+  codigo: string; // del corte: "23" o "28-1"
   modeloNombre: string;
   etapa: EtapaCorte;
   prendas: number; // del corte

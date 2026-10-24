@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { esDiaValido } from '../dias.js';
+import { MAX_SUBCODIGO } from '../codigoCorte.js';
 import { PROCESOS_CORTE } from '../servicioCorte.js';
 import { MAX_COLORES_SURTIDO } from '../surtido.js';
 import { TITULOS_HILO, type TituloHilo } from '../requerimiento.js';
@@ -42,7 +43,14 @@ const codigoCorte = z
   .min(1, 'El código debe ser mayor a 0')
   .max(999_999, 'El código es demasiado grande');
 
-export const editarCodigoSchema = z.object({ codigo: codigoCorte });
+/** Parte del corte (28-1 → 1); 0 = sin parte. */
+const subcodigoCorte = z
+  .number({ error: 'La parte debe ser un número' })
+  .int('La parte debe ser un número entero')
+  .min(0)
+  .max(MAX_SUBCODIGO, `La parte va de 1 a ${MAX_SUBCODIGO}`);
+
+export const editarCodigoSchema = z.object({ codigo: codigoCorte, subcodigo: subcodigoCorte.default(0) });
 
 // ── Servicio de corte interno (docs/PLAN_SERVICIO_CORTE.md) ──
 const centavos = z.number().int().min(0, 'La tarifa no puede ser negativa').max(1_000_000);
@@ -74,6 +82,7 @@ export const crearCorteSchema = z
   .object({
     modeloVersionId: z.uuid(),
     codigo: z.preprocess((v) => (v === '' || v == null ? undefined : v), codigoCorte.optional()),
+    subcodigo: subcodigoCorte.default(0),
     tallas: z.array(z.number().int().min(0)).min(1, 'Ingresá al menos una talla'),
     cortePorTalla: z.array(z.number().int().min(0, 'Cantidades no negativas')),
     // el PLUS son tallas repetidas para cuadrar docenas; SÍ se paga (CA-2.2)

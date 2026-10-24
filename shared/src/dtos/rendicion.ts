@@ -24,7 +24,7 @@ export interface RendicionOperacionDTO {
 
 export interface RendicionCorteDTO {
   corteId: string;
-  codigo: number; // numeración del corte (N° 23), única
+  codigo: string; // numeración del corte: "23" o "28-1"
   modeloNombre: string;
   numeroVersion: number;
   fechaCierre: string | null;
@@ -36,7 +36,7 @@ export interface RendicionCorteDTO {
  *  en el doblado se ve solo su mitad, no el nombre ni la parte del otro). */
 export interface RendicionTrabajoCorteDTO {
   corteId: string;
-  codigo: number; // numeración del corte (N° 23), única
+  codigo: string; // numeración del corte: "23" o "28-1"
   modeloNombre: string;
   numeroVersion: number;
   proceso: ProcesoCorte;
@@ -82,7 +82,7 @@ export interface RendicionSueldoDTO {
 export interface RendicionEnvioDTO {
   servicio: ServicioExterno;
   corteId: string;
-  codigo: number;
+  codigo: string; // del corte: "23" o "28-1"
   modeloNombre: string;
   numeroVersion: number;
   cantidad: number; // prendas

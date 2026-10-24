@@ -93,7 +93,7 @@ export function SurtidoLavanderia({
               Cambiar colores
             </button>
             <BotonImprimir texto="Imprimir hoja" alElegir={onImprimir} />
-            {yaEnviadasLavanderia === 0 && (
+            {yaEnviadasLavanderia === 0 && !corte.historico && (
               <button
                 onClick={() => setModalEnvio(true)}
                 className="rounded-lg bg-acento px-3 py-2 text-sm font-semibold text-white hover:bg-[#265dc2]"

@@ -32,7 +32,7 @@ export interface ProduccionReporteDTO {
   meses: { mes: string; cortesIniciados: number; cortesCerrados: number; prendasTerminadas: number; costura: number }[];
   cortes: {
     id: string;
-    codigo: number;
+    codigo: string; // del corte: "23" o "28-1"
     modelo: string;
     prendas: number;
     inicio: string;

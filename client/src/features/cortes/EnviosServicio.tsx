@@ -74,7 +74,7 @@ export function EnviosServicio({ corte }: { corte: CorteDetalleDTO }) {
                     )}
                   </span>
                 </div>
-                {yaEnviadas < corte.cantidadTotal && (
+                {!corte.historico && yaEnviadas < corte.cantidadTotal && (
                   <button
                     onClick={() => setModal({ tipo: 'nuevo', servicio })}
                     className="text-[13px] font-medium text-acento hover:underline"

@@ -203,19 +203,19 @@ describe('código (numeración) del corte', () => {
   test('sin código se numera automático: mayor + 1, y lo anticipa siguiente-codigo', async () => {
     const a = await nuevo();
     expect(a.status).toBe(201);
-    expect(await siguiente()).toBe(a.body.data.codigo + 1);
+    expect(await siguiente()).toBe(a.body.data.codigoNumero + 1);
     const b = await nuevo(null); // null / vacío = automático
     expect(b.status).toBe(201);
-    expect(b.body.data.codigo).toBe(a.body.data.codigo + 1);
+    expect(b.body.data.codigoNumero).toBe(a.body.data.codigoNumero + 1);
   });
 
   test('código elegido a mano (con huecos); la automática sigue después del mayor', async () => {
     const elegido = (await siguiente()) + 100;
     const manual = await nuevo(elegido);
     expect(manual.status).toBe(201);
-    expect(manual.body.data.codigo).toBe(elegido);
+    expect(manual.body.data.codigoNumero).toBe(elegido);
     const auto = await nuevo();
-    expect(auto.body.data.codigo).toBe(elegido + 1);
+    expect(auto.body.data.codigoNumero).toBe(elegido + 1);
   });
 
   test('no se repite: al crear ni al editar (409); inválidos 400', async () => {
@@ -236,12 +236,12 @@ describe('código (numeración) del corte', () => {
 
     const ok = await editarB(base + 50);
     expect(ok.status).toBe(200);
-    expect(ok.body.data.codigo).toBe(base + 50);
+    expect(ok.body.data.codigoNumero).toBe(base + 50);
     // guardar el mismo código que ya tiene no choca consigo mismo
     expect((await editarB(base + 50)).status).toBe(200);
     // el número anterior de b quedó libre
     expect((await nuevo(base + 1)).status).toBe(201);
-    expect(a.body.data.codigo).toBe(base);
+    expect(a.body.data.codigoNumero).toBe(base);
   });
 
   test('se puede corregir con el corte cerrado (no toca pagos); 404 si no existe', async () => {
@@ -263,7 +263,7 @@ describe('código (numeración) del corte', () => {
       .patch(`/api/v1/cortes/${cerrado.id}/codigo`)
       .send({ codigo: base + 10 });
     expect(res.status).toBe(200);
-    expect(res.body.data.codigo).toBe(base + 10);
+    expect(res.body.data.codigoNumero).toBe(base + 10);
     const nada = await request(app)
       .patch('/api/v1/cortes/00000000-0000-0000-0000-000000000000/codigo')
       .send({ codigo: base + 20 });

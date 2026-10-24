@@ -36,6 +36,7 @@ export const rendicionRepository = {
               select: {
                 id: true,
                 codigo: true,
+                subcodigo: true,
                 fechaCierre: true,
                 version: { select: { numeroVersion: true, modelo: { select: { nombre: true } } } },
               },
@@ -63,6 +64,7 @@ export const rendicionRepository = {
           select: {
             id: true,
             codigo: true,
+            subcodigo: true,
             modalidadDoblado: true,
             version: { select: { numeroVersion: true, modelo: { select: { nombre: true } } } },
           },
@@ -103,6 +105,7 @@ export const rendicionRepository = {
           select: {
             id: true,
             codigo: true,
+            subcodigo: true,
             version: { select: { numeroVersion: true, modelo: { select: { nombre: true } } } },
           },
         },

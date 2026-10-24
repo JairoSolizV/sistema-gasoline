@@ -19,7 +19,7 @@ import {
 } from '@taller/shared';
 import { AppError } from '../../middleware/errors.js';
 import { cortesRepository, type CorteConDetalle } from '../cortes/repository.js';
-import { cortesService } from '../cortes/service.js';
+import { cortesService, exigirNoHistorico } from '../cortes/service.js';
 import { exigirCantidadDisponible, exigirProveedor, precioDelEnvio } from '../cortes/envios.js';
 import { surtidoRepository } from './repository.js';
 
@@ -82,6 +82,7 @@ export const surtidoService = {
 
   async enviar(corteId: string, input: EnviarSurtidoInput): Promise<CorteDetalleDTO> {
     const corte = await corteConPrendas(corteId);
+    exigirNoHistorico(corte); // los envíos generan pagos
     const colores = (corte.surtidoColores as string[] | null) ?? [];
     if (colores.length === 0) {
       throw new AppError('SIN_SURTIDO', 'Elegí primero los colores del surtido', 409);

@@ -123,20 +123,21 @@ export const cortesRepository = {
   },
 
   /** Corte que ya usa ese código (para rechazar repetidos con un mensaje claro). */
-  buscarPorCodigo(codigo: number) {
+  buscarPorCodigo(codigo: number, subcodigo: number) {
     return prisma.corte.findUnique({
-      where: { codigo },
-      select: { id: true, codigo: true, version: { select: { modelo: { select: { nombre: true } } } } },
+      where: { codigo_subcodigo: { codigo, subcodigo } },
+      select: { id: true, version: { select: { modelo: { select: { nombre: true } } } } },
     });
   },
 
-  actualizarCodigo(corteId: string, codigo: number) {
-    return prisma.corte.update({ where: { id: corteId }, data: { codigo } });
+  actualizarCodigo(corteId: string, codigo: number, subcodigo: number) {
+    return prisma.corte.update({ where: { id: corteId }, data: { codigo, subcodigo } });
   },
 
   crearBorrador(data: {
     modeloVersionId: string;
     codigo: number;
+    subcodigo: number;
     tallas: number[];
     cortePorTalla: number[];
     plusPorTalla: number[];

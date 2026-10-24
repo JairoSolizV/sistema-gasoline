@@ -25,7 +25,12 @@ import type {
   ReordenarOperacionesInput,
   TotalPorOperarioDTO,
 } from '@taller/shared';
-import { diaADate, ETIQUETA_PROCESO, tallasEspecialesPorDefecto } from '@taller/shared';
+import {
+  diaADate,
+  ETIQUETA_PROCESO,
+  tallasEspecialesPorDefecto,
+  textoCodigoCorte,
+} from '@taller/shared';
 import { Prisma } from '@prisma/client';
 import { cantidadTotal, sumaCt, tarifaEfectiva, totalAsignacion } from '../../domain/calculo.js';
 import {
@@ -157,7 +162,10 @@ function aDetalleDTO(
   const externos = costoExternos(corte);
   return {
     id: corte.id,
-    codigo: corte.codigo,
+    codigo: textoCodigoCorte(corte.codigo, corte.subcodigo),
+    codigoNumero: corte.codigo,
+    subcodigo: corte.subcodigo,
+    historico: corte.historico,
     modeloVersionId: corte.modeloVersionId,
     modeloNombre: corte.version.modelo.nombre,
     numeroVersion: corte.version.numeroVersion,
@@ -242,24 +250,30 @@ function exigirInterno(corte: CorteConDetalle) {
 
 // ── Código (numeración) del corte: único, automático o elegido a mano ──
 
-function errorCodigoRepetido(codigo: number, modeloNombre?: string) {
+function errorCodigoRepetido(codigo: number, subcodigo: number, modeloNombre?: string) {
   const de = modeloNombre ? ` (${modeloNombre})` : '';
-  return new AppError('CODIGO_REPETIDO', `Ya existe el corte COD ${codigo}${de}: elegí otro código`, 409);
+  return new AppError(
+    'CODIGO_REPETIDO',
+    `Ya existe el corte COD ${textoCodigoCorte(codigo, subcodigo)}${de}: elegí otro código`,
+    409,
+  );
 }
 
 /** Rechaza un código que ya usa OTRO corte. El índice único de la BD es la
  *  garantía final; esto solo da un mensaje claro antes de intentar guardar. */
-async function exigirCodigoLibre(codigo: number, corteId?: string) {
-  const otro = await cortesRepository.buscarPorCodigo(codigo);
-  if (otro && otro.id !== corteId) throw errorCodigoRepetido(codigo, otro.version.modelo.nombre);
+async function exigirCodigoLibre(codigo: number, subcodigo: number, corteId?: string) {
+  const otro = await cortesRepository.buscarPorCodigo(codigo, subcodigo);
+  if (otro && otro.id !== corteId) {
+    throw errorCodigoRepetido(codigo, subcodigo, otro.version.modelo.nombre);
+  }
 }
 
 /** Dos guardados simultáneos con el mismo código: el índice único rechaza el
  *  segundo (P2002) y lo devolvemos como 409 en vez de error interno. */
-function traducirCodigoRepetido(codigo: number) {
+function traducirCodigoRepetido(codigo: number, subcodigo: number) {
   return (e: unknown): never => {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-      throw errorCodigoRepetido(codigo);
+      throw errorCodigoRepetido(codigo, subcodigo);
     }
     throw e;
   };
@@ -278,11 +292,12 @@ export const cortesService = {
     const cortes = await cortesRepository.listar(filtro);
     return cortes.map((c) => ({
       id: c.id,
-      codigo: c.codigo,
+      codigo: textoCodigoCorte(c.codigo, c.subcodigo),
       modeloNombre: c.version.modelo.nombre,
       numeroVersion: c.version.numeroVersion,
       cantidadTotal: c.cantidadTotal,
       estado: c.estado,
+      historico: c.historico,
       paso: c.paso,
       pasoDesde: c.pasoDesde.toISOString(),
       fechaInicio: c.fechaInicio.toISOString(),
@@ -305,14 +320,16 @@ export const cortesService = {
       throw new AppError('VALIDACION', 'El corte debe tener al menos una prenda', 400);
     }
     // sin código → el siguiente de la numeración (mayor + 1)
-    if (input.codigo != null) await exigirCodigoLibre(input.codigo);
+    if (input.codigo != null) await exigirCodigoLibre(input.codigo, input.subcodigo);
     const codigo = input.codigo ?? (await cortesRepository.maximoCodigo()) + 1;
+    const subcodigo = input.codigo != null ? input.subcodigo : 0;
     // snapshot: cambiar Configuración después no altera este corte
     const tarifas = input.esInterno ? await tarifasDeConfig() : null;
     const corte = await cortesRepository
       .crearBorrador({
         modeloVersionId: input.modeloVersionId,
         codigo,
+        subcodigo,
         tallas: input.tallas,
         cortePorTalla: input.cortePorTalla,
         plusPorTalla: input.plusPorTalla,
@@ -324,7 +341,7 @@ export const cortesService = {
         esInterno: input.esInterno,
         tarifas,
       })
-      .catch(traducirCodigoRepetido(codigo));
+      .catch(traducirCodigoRepetido(codigo, subcodigo));
     return detalle(corte.id);
   },
 
@@ -338,11 +355,11 @@ export const cortesService = {
   async editarCodigo(corteId: string, input: EditarCodigoInput): Promise<CorteDetalleDTO> {
     const corte = await cortesRepository.obtenerDetalle(corteId);
     if (!corte) throw new AppError('NO_ENCONTRADO', 'Corte no encontrado', 404);
-    if (corte.codigo !== input.codigo) {
-      await exigirCodigoLibre(input.codigo, corteId);
+    if (corte.codigo !== input.codigo || corte.subcodigo !== input.subcodigo) {
+      await exigirCodigoLibre(input.codigo, input.subcodigo, corteId);
       await cortesRepository
-        .actualizarCodigo(corteId, input.codigo)
-        .catch(traducirCodigoRepetido(input.codigo));
+        .actualizarCodigo(corteId, input.codigo, input.subcodigo)
+        .catch(traducirCodigoRepetido(input.codigo, input.subcodigo));
     }
     return detalle(corteId);
   },
@@ -740,12 +757,27 @@ export const cortesService = {
   },
 };
 
-/** Corte abierto o cerrado (un borrador todavía no tiene prendas cortadas). */
+/** Corte abierto o cerrado (un borrador todavía no tiene prendas cortadas).
+ *  Lo usan los envíos a servicios externos, que generan pagos: un corte
+ *  histórico (ya pagado fuera del sistema) no los admite. */
 async function corteConPrendasOError(corteId: string): Promise<CorteConDetalle> {
   const corte = await cortesRepository.obtenerDetalle(corteId);
   if (!corte) throw new AppError('NO_ENCONTRADO', 'Corte no encontrado', 404);
   if (corte.estado === 'borrador') {
     throw new AppError('ESTADO_INVALIDO', 'El corte está en borrador; abrilo primero', 409);
   }
+  exigirNoHistorico(corte);
   return corte;
+}
+
+/** Un corte histórico del catálogo ya se pagó fuera del sistema: nada que
+ *  genere pagos (envíos, procesos, asignaciones) se le puede registrar. */
+export function exigirNoHistorico(corte: { historico: boolean }) {
+  if (corte.historico) {
+    throw new AppError(
+      'CORTE_HISTORICO',
+      'Es un corte histórico del catálogo (ya pagado fuera del sistema): no se le registran pagos',
+      409,
+    );
+  }
 }

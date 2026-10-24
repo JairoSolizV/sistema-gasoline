@@ -2,7 +2,7 @@
 // de cada corte frente a su ficha y proyección del mes. SOLO CONSULTA: lee
 // cortes, asignaciones, trabajos y envíos; nunca los modifica.
 import type { Configuracion } from '@prisma/client';
-import {
+import { textoCodigoCorte,
   capasDelTendido,
   consumoLinea,
   costoDeCantidad,
@@ -163,7 +163,7 @@ export async function kardexInsumo(insumoId: string): Promise<KardexDTO['movimie
       fecha: diaEnBolivia(c.fechaInicio),
       orden: 0,
       tipo: 'consumo',
-      detalle: `COD ${c.codigo} · ${c.version.modelo.nombre} (${c.cantidadTotal} prendas)`,
+      detalle: `COD ${textoCodigoCorte(c.codigo, c.subcodigo)} · ${c.version.modelo.nombre} (${c.cantidadTotal} prendas)`,
       cantidad: redondear(gasto),
     });
   }
@@ -297,7 +297,7 @@ export function costoRealCorte(
   const fichaTotal = f ? rubros.reduce((a, r) => a + (r.ficha ?? 0), 0) : null;
   return {
     corteId: c.id,
-    codigo: c.codigo,
+    codigo: textoCodigoCorte(c.codigo, c.subcodigo),
     modeloNombre: c.version.modelo.nombre,
     estado: c.estado as 'abierto' | 'cerrado',
     prendas,
@@ -443,7 +443,7 @@ export async function proyeccion(
     .filter((c) => c.estado === 'abierto')
     .map((c) => ({
       corteId: c.id,
-      codigo: c.codigo,
+      codigo: textoCodigoCorte(c.codigo, c.subcodigo),
       modeloNombre: c.version.modelo.nombre,
       prendas: c.cantidadTotal,
       costuraYEmpaque: manoDeObraReal(c, false) + manoDeObraReal(c, true),

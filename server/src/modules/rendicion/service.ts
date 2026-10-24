@@ -1,7 +1,7 @@
 // Construye el DTO de rendición SOLO con datos del operario pedido (ARQUITECTURA
 // §5.3): el payload jamás incluye a otros. Reutiliza el dominio de saldo y el
 // repositorio de liquidación para el arrastre y el estado del mes.
-import {
+import { textoCodigoCorte,
   CUENTAS,
   dateADia,
   type Cuenta,
@@ -42,7 +42,7 @@ export const rendicionService = {
     // la costura para que no se mezclen las pagas (PLAN_SERVICIO_CORTE §2.12)
     const servicioCorte: RendicionTrabajoCorteDTO[] = trabajos.map((t) => ({
       corteId: t.corte.id,
-      codigo: t.corte.codigo,
+      codigo: textoCodigoCorte(t.corte.codigo, t.corte.subcodigo),
       modeloNombre: t.corte.version.modelo.nombre,
       numeroVersion: t.corte.version.numeroVersion,
       proceso: t.proceso,
@@ -62,7 +62,7 @@ export const rendicionService = {
     const enviosDTO: RendicionEnvioDTO[] = envios.map((e) => ({
       servicio: e.servicio,
       corteId: e.corte.id,
-      codigo: e.corte.codigo,
+      codigo: textoCodigoCorte(e.corte.codigo, e.corte.subcodigo),
       modeloNombre: e.corte.version.modelo.nombre,
       numeroVersion: e.corte.version.numeroVersion,
       cantidad: e.cantidad,
@@ -86,7 +86,7 @@ export const rendicionService = {
       if (!corte) {
         corte = {
           corteId: c.id,
-          codigo: c.codigo,
+          codigo: textoCodigoCorte(c.codigo, c.subcodigo),
           modeloNombre: c.version.modelo.nombre,
           numeroVersion: c.version.numeroVersion,
           fechaCierre: c.fechaCierre ? c.fechaCierre.toISOString() : null,

@@ -168,7 +168,7 @@ export interface RubroCostoDTO {
 
 export interface CorteCostoResumenDTO {
   corteId: string;
-  codigo: number;
+  codigo: string; // del corte: "23" o "28-1"
   modeloNombre: string;
   estado: 'abierto' | 'cerrado';
   prendas: number;
@@ -203,7 +203,7 @@ export interface NecesidadInsumoDTO {
 
 export interface CortePendienteDTO {
   corteId: string;
-  codigo: number;
+  codigo: string; // del corte: "23" o "28-1"
   modeloNombre: string;
   prendas: number;
   costuraYEmpaque: number; // centavos que se pagan al cerrar

@@ -5,7 +5,7 @@ import { prisma } from '../../lib/prisma.js';
 const incluirPedido = {
   cliente: { select: { id: true, nombre: true } },
   ficha: { select: { id: true, codigo: true, nombre: true } },
-  corte: { select: { id: true, codigo: true } },
+  corte: { select: { id: true, codigo: true, subcodigo: true } },
 } as const;
 export type PedidoConDatos = Prisma.PedidoGetPayload<{ include: typeof incluirPedido }>;
 
@@ -13,7 +13,7 @@ const incluirDespacho = {
   cliente: { select: { id: true, nombre: true } },
   lineas: {
     include: {
-      corte: { select: { id: true, codigo: true } },
+      corte: { select: { id: true, codigo: true, subcodigo: true } },
       ficha: { select: { id: true, nombre: true } },
     },
   },
