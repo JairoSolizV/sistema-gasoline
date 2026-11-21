@@ -44,6 +44,8 @@ beforeAll(async () => {
   await insumo('HILO', { categoria: 'hilo', unidad: 'cono', titulo: '20/3', color: '2930', rendimiento: 100 });
   await insumo('BOTON', { categoria: 'boton', unidad: 'unidad' });
   await insumo('BOLSA', { categoria: 'bolsa', unidad: 'unidad' }); // sin compras
+  // sin compras pero con el precio de su envase: bolsa de 120 a Bs 175
+  await insumo('CIERRE', { categoria: 'cierre', unidad: 'unidad', unidadesPorEnvase: 120, precioEnvase: 17_500 });
   // modelo de Taller · Pagos: 0.20 de costura + 0.10 de empaque
   const m = await request(app)
     .post('/api/v1/modelos')
@@ -172,6 +174,23 @@ describe('ficha de costo', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.incompleto).toBe(true);
     expect(res.body.data.lineas.at(-1).costo).toBeNull();
+  });
+
+  test('un insumo sin compras con precio de envase se costea con esa referencia', async () => {
+    const antes = (await request(app).get(`/api/v1/costos/fichas/${ids.FICHA}`)).body.data as FichaCostoDetalleDTO;
+    const res = await request(app)
+      .put(`/api/v1/costos/fichas/${ids.FICHA}`)
+      .send({
+        nombre: 'TEST FICHA VINCULADA',
+        modeloId: ids.MODELO,
+        lineas: [...lineas(), { tipo: 'por_prenda', concepto: 'Cierre', insumoId: ids.CIERRE, cantidad: 1000 }],
+      });
+    expect(res.status).toBe(200);
+    const f = res.body.data as FichaCostoDetalleDTO;
+    expect(f.incompleto).toBe(false);
+    expect(f.lineas.at(-1)).toMatchObject({ costo: 146, precioReferencia: true }); // 175 ÷ 120
+    expect(f.lineas[0].precioReferencia).toBe(false);
+    expect(f.materiales).toBe(antes.materiales + 146);
   });
 
   test('una compra nueva cambia el costo (manda la última)', async () => {

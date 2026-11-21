@@ -68,6 +68,21 @@ export function precioUnitario(compra: { precioTotal: number; cantidad: number }
   return fr(compra.precioTotal * CANTIDAD_ESCALA, compra.cantidad);
 }
 
+/** Precio exacto por unidad de un insumo: el de su última compra o, si todavía
+ *  no tiene compras, el de REFERENCIA de su envase (precio del envase ÷ unidades
+ *  del envase; sin unidades, el envase es una unidad: el cono de hilo). */
+export function precioDeInsumo(i: {
+  ultimaCompra: { precioTotal: number; cantidad: number } | null;
+  precioEnvase: number | null;
+  unidadesPorEnvase: number | null;
+}): { precio: Fraccion | null; referencia: boolean } {
+  if (i.ultimaCompra) return { precio: precioUnitario(i.ultimaCompra), referencia: false };
+  if (i.precioEnvase != null && i.precioEnvase > 0) {
+    return { precio: fr(i.precioEnvase, i.unidadesPorEnvase ?? 1), referencia: true };
+  }
+  return { precio: null, referencia: false };
+}
+
 /** Una línea de la ficha, con lo necesario para costearla por prenda. */
 export type LineaParaCosto =
   /** cantidad (milésimas) de un insumo por prenda: botones, remaches, cierres, bolsas… */

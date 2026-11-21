@@ -1,7 +1,7 @@
 # Cortes del catálogo de producción
 
-> **Estado:** implementado y verificado el 2026-10-24. Falta correrlo con los datos reales: espera a que
-> el dueño cargue los modelos 25–32 y vincule sus fichas (ver §5).
+> **Estado:** implementado y verificado el 2026-10-24. **Corrido con los datos reales el 2026-11-20**:
+> registrados 25, 26, 27, 28 y 29 como históricos y 28-1, 30, 31 y 32 abiertos (ver §6).
 
 ---
 
@@ -59,3 +59,20 @@ docker exec -w /app/server taller-server npx tsx prisma/importar-cortes-catalogo
 
 Prueba en seco del 2026-10-24 sobre los datos reales: los 9 archivos se leen bien y ninguno se registró
 (ninguna ficha vinculada todavía).
+
+## 6. Registro real (2026-11-20)
+
+El dueño cargó los modelos 25–32 y vinculó las fichas. Respaldo previo:
+`backups/taller_pagos_antes_registro_cortes_2026-11-20.dump`.
+
+| COD | Estado | Dónde está | Prendas |
+|---|---|---|---|
+| 25, 26, 27, 28, 29 | histórico, cerrado | depósito | 660 / 594 / 392 / 840 / 1000 |
+| 28-1 | abierto | mesa | 96 |
+| 30 | abierto | lavandería | 1010 |
+| 31 | abierto | costura | 1690 |
+| 32 | abierto | mesa | 576 |
+
+Sin asignaciones, trabajos del servicio de corte ni envíos: nada generó pagos. El **corte 33** (nuevo en el
+catálogo, 31/10) quedó esperando: no tiene ficha 33. Se registra volviendo a correr el comando de §5
+cuando exista su ficha vinculada.

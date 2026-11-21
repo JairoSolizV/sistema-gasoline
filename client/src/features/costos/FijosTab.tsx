@@ -25,7 +25,7 @@ import { BotonImprimir } from '../../components/Imprimir';
 // compra por compra; el préstamo FIE carga la cuota completa ("recuperación de
 // deuda"). Para el precio se reparte entre las prendas de referencia (1500).
 
-const ETIQUETA_GRUPO: Record<GrupoGastoFijo, string> = {
+export const ETIQUETA_GRUPO: Record<GrupoGastoFijo, string> = {
   personal: 'Personal (dueños, comida)',
   operativos: 'Operativos',
   servicios: 'Servicios básicos',

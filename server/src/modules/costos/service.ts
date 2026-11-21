@@ -13,6 +13,7 @@ import {
   costoFicha,
   dateADia,
   diaADate,
+  precioDeInsumo,
   precioUnitario,
   redondear,
   type CompraDTO,
@@ -93,6 +94,8 @@ function aInsumoDTO(
       tienda: ultima.tienda,
       precioTotal: ultima.precioTotal,
       cantidad: ultima.cantidad,
+      montoUsd: ultima.moneda === 'USD' ? ultima.montoUsd : null,
+      tasaCambio: ultima.moneda === 'USD' ? ultima.tasaCambio : null,
     },
     precioUnitarioBs: ultima ? bsPorUnidad(ultima) : null,
     usadoEnFichas: i._count.lineas,
@@ -139,11 +142,17 @@ export const servicioCortePorPrenda = (c: Configuracion) =>
 
 type LineaFicha = FichaConDatos['lineas'][number];
 
-/** Precio exacto de la última compra del insumo de una línea (null = sin compras). */
-export const precioDeLinea = (l: LineaFicha): Fraccion | null => {
-  const compra = l.insumo?.compras[0] ?? null;
-  return compra ? precioUnitario(compra) : null;
-};
+/** Precio exacto del insumo de una línea: el de su última compra o, sin
+ *  compras, el de referencia de su envase (null = no tiene ninguno). */
+const precioConOrigen = (l: LineaFicha) =>
+  l.insumo
+    ? precioDeInsumo({
+        ultimaCompra: l.insumo.compras[0] ?? null,
+        precioEnvase: l.insumo.precioEnvase,
+        unidadesPorEnvase: l.insumo.unidadesPorEnvase,
+      })
+    : { precio: null, referencia: false };
+export const precioDeLinea = (l: LineaFicha): Fraccion | null => precioConOrigen(l).precio;
 
 /** Hilo de la ficha: prendas que rinde un cono (fracción exacta). Por METROS
  *  (yardas del cono, metros por prenda y merma de la ficha) si se puede; si no,
@@ -219,6 +228,7 @@ export function calcularFicha(
       monto: l.monto,
       prendas: l.prendas,
       precio: l.precio,
+      precioReferencia: precioConOrigen(l).referencia,
     });
   }
 

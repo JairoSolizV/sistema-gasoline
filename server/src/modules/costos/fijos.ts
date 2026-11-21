@@ -64,21 +64,36 @@ function basePresupuesto(g: GastoConDatos, hoy: string): Fraccion {
   return { num: BigInt(anteriores.reduce((a, [, v]) => a + v, 0)), den: BigInt(anteriores.length) };
 }
 
-/** Presupuesto mensual de costos fijos del taller (exacto), para las fichas. */
-export async function presupuestoFijo(): Promise<Fraccion> {
+/** De qué está hecho el presupuesto: cada gasto activo (parte del taller,
+ *  exacta) y cada cuota de préstamo activo. */
+async function partesPresupuesto(): Promise<
+  { nombre: string; grupo: GastoConDatos['grupo'] | 'prestamos'; monto: Fraccion }[]
+> {
   const [gastos, prestamos] = await Promise.all([
     fijosRepository.listarGastos(),
     fijosRepository.listarPrestamos(),
   ]);
   const hoy = hoyEnBolivia();
-  const partes = gastos
-    .filter((g) => g.activo)
-    .map((g) => {
-      const base = basePresupuesto(g, hoy);
-      return { num: base.num * BigInt(g.porcentajeTaller), den: base.den * 10_000n };
-    });
-  const cuotas = prestamos.filter((p) => p.activo).map((p) => fr(p.cuota));
-  return sumarFracciones([...partes, ...cuotas]);
+  return [
+    ...gastos
+      .filter((g) => g.activo)
+      .map((g) => {
+        const base = basePresupuesto(g, hoy);
+        return {
+          nombre: g.nombre,
+          grupo: g.grupo,
+          monto: { num: base.num * BigInt(g.porcentajeTaller), den: base.den * 10_000n },
+        };
+      }),
+    ...prestamos
+      .filter((p) => p.activo)
+      .map((p) => ({ nombre: `Cuota ${p.banco}`, grupo: 'prestamos' as const, monto: fr(p.cuota) })),
+  ];
+}
+
+/** Presupuesto mensual de costos fijos del taller (exacto), para las fichas. */
+export async function presupuestoFijo(): Promise<Fraccion> {
+  return sumarFracciones((await partesPresupuesto()).map((p) => p.monto));
 }
 
 /** Costo fijo por prenda que se suma a cada ficha (exacto). */
@@ -109,13 +124,14 @@ async function exigirNombreLibre(nombre: string, id?: string) {
 
 export const fijosService = {
   async mes(anio: number, mes: number): Promise<CostosFijosMesDTO> {
-    const [gastos, prestamos, prendasReales, config, presupuesto] = await Promise.all([
+    const [gastos, prestamos, prendasReales, config, partes_] = await Promise.all([
       fijosRepository.listarGastos(),
       fijosRepository.listarPrestamos(),
       fijosRepository.prendasCerradas(anio, mes),
       configuracionRepository.obtener(),
-      presupuestoFijo(),
+      partesPresupuesto(),
     ]);
+    const presupuesto = sumarFracciones(partes_.map((p) => p.monto));
     const clave = `${anio}-${String(mes).padStart(2, '0')}`;
     const partes: Fraccion[] = [];
     const gastosDTO: GastoFijoMesDTO[] = gastos.map((g) => {
@@ -169,6 +185,12 @@ export const fijosService = {
       presupuestoMensual: redondear(presupuesto),
       prendasReferencia: config.prendasMesCostoFijo,
       porPrendaFicha: redondear(fijoPorPrenda(presupuesto, config.prendasMesCostoFijo)),
+      presupuestoDetalle: partes_.map((p) => ({
+        nombre: p.nombre,
+        grupo: p.grupo,
+        mensual: redondear(p.monto),
+        porPrenda: redondear(fijoPorPrenda(p.monto, config.prendasMesCostoFijo)),
+      })),
       simulacion: SIMULACION.map((prendas) => ({ prendas, porPrenda: redondear(fijoPorPrenda(presupuesto, prendas)) })),
     };
   },

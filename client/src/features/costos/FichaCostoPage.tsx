@@ -1,19 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   aCentavos,
   costoFicha,
+  costoLinea,
   docenaEnDolares,
   formatBs,
   CM_HILO_POR_PRENDA_DEFECTO,
   medidaCierrePorDefecto,
   MERMA_HILO_DEFECTO,
+  porPrendas,
+  precioDeInsumo,
+  redondear,
   rendimientoHilo,
+  sumarFracciones,
   TITULOS_HILO,
   prendaBsDeDocenaUsd,
-  precioUnitario,
-  type CategoriaInsumo,
   type CierrePorTalla,
+  type CostosFijosMesDTO,
+  type Fraccion,
   type TituloHilo,
   type FichaCostoDetalleDTO,
   type FichaCostoInput,
@@ -33,6 +38,7 @@ import { useConfiguracion } from '../../api/configuracion';
 import { useModelos } from '../../api/modelos';
 import { ErrorApi } from '../../api/client';
 import { Modal } from '../../components/Modal';
+import { ETIQUETA_GRUPO } from './FijosTab';
 import { detalleInsumo } from './InsumosTab';
 import {
   aCentesimasPct,
@@ -48,10 +54,17 @@ import {
 // Ficha de costo por prenda (docs/PLAN_COSTOS.md §4 etapa 2). El cálculo en
 // vivo usa las mismas funciones que la API (shared/costos.ts); lo guardado lo
 // vuelve a calcular el server con los precios de la última compra.
+//
+// Se muestra como la hoja de costos del dueño, por secciones: materia prima,
+// mano de obra, insumos, avíos, servicios, logística y costos indirectos; abajo
+// el costo, el margen y el precio. La sección de cada línea sale sola de su
+// tipo y de la categoría de su insumo (no se guarda).
 
 type Tipo = LineaCostoDTO['tipo'];
+type Seccion = 'mp' | 'insumos' | 'avios' | 'servicios' | 'logistica';
 interface Fila {
   tipo: Tipo;
+  seccion: Seccion; // dónde se agregó (una línea sin insumo elegido todavía)
   concepto: string;
   insumoId: string;
   cantidad: string; // por prenda (unidades)
@@ -63,7 +76,84 @@ interface Fila {
   precioBs: string;
 }
 
-const FILA_VACIA: Omit<Fila, 'tipo'> = {
+const SECCIONES: {
+  id: Seccion;
+  titulo: string;
+  columnas: [string, string, string, string]; // insumo · medida · consumo · precio
+  agregar: { etiqueta: string; tipo: Tipo; concepto: string }[];
+  vacia: string;
+}[] = [
+  {
+    id: 'mp',
+    titulo: 'Materia prima',
+    columnas: ['Tela', 'Ancho', 'Tizado: largo ÷ prendas por capa', 'Precio'],
+    agregar: [
+      { etiqueta: '+ Tela', tipo: 'tela_tizado', concepto: 'Tela' },
+      { etiqueta: '+ Tela por prenda', tipo: 'por_prenda', concepto: '' },
+    ],
+    vacia: 'Agregá la tela del tizado (y la popelina, la pretina…).',
+  },
+  {
+    id: 'insumos',
+    titulo: 'Insumos',
+    columnas: ['Insumo', 'Envase', 'Consumo por prenda', 'Precio'],
+    agregar: [
+      { etiqueta: '+ Hilo', tipo: 'hilo', concepto: 'Hilo' },
+      { etiqueta: '+ Cierre / talla', tipo: 'por_prenda', concepto: '' },
+    ],
+    vacia: 'Hilos, cierres y talla tejida.',
+  },
+  {
+    id: 'avios',
+    titulo: 'Avíos',
+    columnas: ['Avío', 'Envase', 'Consumo por prenda', 'Precio'],
+    agregar: [{ etiqueta: '+ Avío', tipo: 'por_prenda', concepto: '' }],
+    vacia: 'Botón, remaches, tags, cuero, bolsa, placa…',
+  },
+  {
+    id: 'servicios',
+    titulo: 'Servicios',
+    columnas: ['', '', '', 'Bs por prenda'],
+    agregar: [
+      { etiqueta: '+ Lavandería', tipo: 'precio_prenda', concepto: 'Lavandería' },
+      { etiqueta: '+ Bordado / láser / serigrafía', tipo: 'precio_prenda', concepto: 'Bordado' },
+    ],
+    vacia: 'Lavandería, bordado, láser, serigrafía.',
+  },
+  {
+    id: 'logistica',
+    titulo: 'Logística',
+    columnas: ['Monto repartido entre prendas', '', '', ''],
+    agregar: [{ etiqueta: '+ Logística', tipo: 'prorrateo', concepto: 'Flete' }],
+    vacia: 'Flete, saco, pasajes: un monto que se reparte entre las prendas.',
+  },
+];
+const ORDEN_SECCION = Object.fromEntries(SECCIONES.map((s, i) => [s.id, i])) as Record<Seccion, number>;
+
+/** Sección de un insumo que se cuenta por prenda. */
+function seccionDeInsumo(i: InsumoDTO): Seccion {
+  if (i.categoria === 'tela') return 'mp';
+  if (i.categoria === 'hilo' || i.categoria === 'cierre' || i.porTalla) return 'insumos';
+  return 'avios';
+}
+
+/** Sección de una línea: por su tipo y, si es por prenda, por su insumo. */
+function seccionDe(f: Fila, ins: InsumoDTO | undefined): Seccion {
+  switch (f.tipo) {
+    case 'tela_tizado':
+      return 'mp';
+    case 'hilo':
+      return 'insumos';
+    case 'precio_prenda':
+      return 'servicios';
+    case 'prorrateo':
+      return 'logistica';
+    case 'por_prenda':
+      return ins ? seccionDeInsumo(ins) : f.seccion;
+  }
+}
+
+const FILA_VACIA: Omit<Fila, 'tipo' | 'seccion'> = {
   concepto: '',
   insumoId: '',
   cantidad: '1',
@@ -74,16 +164,17 @@ const FILA_VACIA: Omit<Fila, 'tipo'> = {
   prendas: '',
   precioBs: '',
 };
-const CATEGORIA_DE: Partial<Record<Tipo, CategoriaInsumo>> = { tela_tizado: 'tela', hilo: 'hilo' };
 const bs = (s: string) => aCentavos(s.trim().replace(',', '.'));
 const entero = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s) : NaN);
 const claseInput =
   'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-acento';
+const claseCorto = 'mono rounded-md border border-gray-300 bg-white px-2 py-1 text-right text-sm outline-none focus:border-acento';
 const mensaje = (e: unknown) => (e instanceof ErrorApi ? e.message : 'Error al guardar');
 
-function aFila(l: LineaCostoDTO): Fila {
-  return {
+function aFila(l: LineaCostoDTO, insumos: Map<string, InsumoDTO>): Fila {
+  const f: Fila = {
     tipo: l.tipo,
+    seccion: 'avios',
     concepto: l.concepto,
     insumoId: l.insumo?.id ?? '',
     cantidad: l.cantidad != null ? deMilesimas(l.cantidad) : '1',
@@ -94,11 +185,12 @@ function aFila(l: LineaCostoDTO): Fila {
     prendas: l.prendas?.toString() ?? '',
     precioBs: l.precio != null ? (l.precio / 100).toFixed(2) : '',
   };
+  return { ...f, seccion: seccionDe(f, insumos.get(f.insumoId)) };
 }
 
 /** Línea para la API, o un mensaje si le falta algo. */
-function aLineaInput(f: Fila, i: number): LineaCostoInput | string {
-  const n = `Línea ${i + 1}`;
+function aLineaInput(f: Fila, nombre: string): LineaCostoInput | string {
+  const n = nombre;
   const concepto = f.concepto.trim() || ETIQUETA_TIPO_LINEA[f.tipo];
   switch (f.tipo) {
     case 'tela_tizado':
@@ -137,7 +229,6 @@ function aLineaInput(f: Fila, i: number): LineaCostoInput | string {
   }
 }
 
-/** Costo en vivo de una fila con los precios de la última compra (null = no calculable). */
 /** Metros por prenda y merma de la ficha, para el hilo por metros. */
 interface HiloFicha {
   cm: Record<TituloHilo, number>;
@@ -156,10 +247,15 @@ function rindeDeFila(f: Fila, ins: InsumoDTO | undefined, hilo: HiloFicha) {
   });
 }
 
+/** Precio del insumo: última compra o, sin compras, el de referencia del envase. */
+const precioDe = (ins: InsumoDTO | undefined) =>
+  ins ? precioDeInsumo(ins) : { precio: null, referencia: false };
+
+/** Costo en vivo de una fila (null = no calculable todavía). */
 function aLineaCalculo(f: Fila, insumos: Map<string, InsumoDTO>, hilo: HiloFicha): LineaParaCosto | null {
   const ins = insumos.get(f.insumoId);
-  const precio = ins?.ultimaCompra ? precioUnitario(ins.ultimaCompra) : null;
-  const l = aLineaInput(f, 0);
+  const { precio } = precioDe(ins);
+  const l = aLineaInput(f, '');
   if (typeof l === 'string') return null;
   switch (l.tipo) {
     case 'tela_tizado':
@@ -177,23 +273,27 @@ function aLineaCalculo(f: Fila, insumos: Map<string, InsumoDTO>, hilo: HiloFicha
   }
 }
 
+const SIN_PRECIO: LineaParaCosto = { tipo: 'por_prenda', cantidad: 0, precio: null };
+
 export function FichaCostoPage() {
   const { fichaId } = useParams();
   const esNueva = fichaId === 'nueva';
   const { data: ficha, isLoading } = useFichaCosto(esNueva ? undefined : fichaId);
-  if (!esNueva && (isLoading || !ficha)) return <div className="p-8 text-sm text-gray-500">Cargando…</div>;
-  return <Editor key={ficha?.id ?? 'nueva'} ficha={esNueva ? null : ficha!} />;
+  const { data: insumos } = useInsumos();
+  // las secciones de las líneas salen de sus insumos: se espera a tenerlos
+  if ((!esNueva && (isLoading || !ficha)) || !insumos) return <div className="p-8 text-sm text-gray-500">Cargando…</div>;
+  return <Editor key={ficha?.id ?? 'nueva'} ficha={esNueva ? null : ficha!} insumos={insumos} />;
 }
 
-function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
+function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumos: InsumoDTO[] }) {
   const navigate = useNavigate();
-  const { data: insumos } = useInsumos();
   const { data: modelos } = useModelos();
   const { data: config } = useConfiguracion();
   const ahora = new Date();
   const { data: fijos } = useCostosFijos(ahora.getFullYear(), ahora.getMonth() + 1);
   const guardar = useGuardarFichaCosto();
   const eliminar = useEliminarFichaCosto();
+  const porId = useMemo(() => new Map(insumos.map((i) => [i.id, i])), [insumos]);
 
   const [codigo, setCodigo] = useState(ficha?.codigo ?? '');
   const [nombre, setNombre] = useState(ficha?.nombre ?? '');
@@ -205,7 +305,7 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
   // precio fijo de la docena en $us (docs/PLAN_DOLARES.md); vacío = costo + margen
   const [docenaUsd, setDocenaUsd] = useState(ficha?.precioDocenaFijo ? (ficha.ventaDocenaUsd / 100).toFixed(2) : '');
   const [notas, setNotas] = useState(ficha?.notas ?? '');
-  const [filas, setFilas] = useState<Fila[]>(ficha?.lineas.map(aFila) ?? []);
+  const [filas, setFilas] = useState<Fila[]>(() => ficha?.lineas.map((l) => aFila(l, porId)) ?? []);
   // requerimiento de insumos: medida del cierre de cada talla ([] = regla por defecto)
   const [cierres, setCierres] = useState<CierrePorTalla[]>(ficha?.cierresPorTalla ?? []);
   // requerimiento: metros de cada hilo por prenda (vacíos = los de la hoja)
@@ -221,10 +321,10 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
   useEffect(() => setSucio(true), [codigo, nombre, modeloId, manoBs, empaqueBs, servicio, margenPct, docenaUsd, notas, filas, cierres, metrosHilo, mermaHilo]);
   useEffect(() => setSucio(false), []); // recién cargada: sin cambios
 
-  const porId = useMemo(() => new Map((insumos ?? []).map((i) => [i.id, i])), [insumos]);
   const cambiarFila = (i: number, cambio: Partial<Fila>) =>
     setFilas((fs) => fs.map((f, k) => (k === i ? { ...f, ...cambio } : f)));
-  const agregar = (tipo: Tipo, concepto = '') => setFilas((fs) => [...fs, { ...FILA_VACIA, tipo, concepto }]);
+  const agregar = (seccion: Seccion, tipo: Tipo, concepto: string) =>
+    setFilas((fs) => [...fs, { ...FILA_VACIA, tipo, seccion, concepto }]);
 
   // hilo por metros: los de la ficha (vacíos = los de la hoja) y la merma
   const hiloFicha: HiloFicha = {
@@ -251,29 +351,40 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
         config.tarifaClasificacionRespaldo
       : 0;
   const margen = margenPct.trim() ? aCentesimasPct(margenPct) : (config?.margenVenta ?? 0);
+  // costos fijos del taller ÷ prendas de referencia (vista previa; lo guardado lo
+  // calcula el server con el presupuesto exacto)
+  const costoFijo: Fraccion | undefined = fijos
+    ? { num: BigInt(fijos.presupuestoMensual), den: BigInt(fijos.prendasReferencia) }
+    : undefined;
+  const lineasCalculo = filas.map((f) => aLineaCalculo(f, porId, hiloFicha) ?? SIN_PRECIO);
   const calculo = costoFicha({
-    lineas: filas.map(
-      (f) => aLineaCalculo(f, porId, hiloFicha) ?? { tipo: 'por_prenda', cantidad: 0, precio: null },
-    ),
+    lineas: lineasCalculo,
     manoDeObra: manoDeObra ?? 0,
     empaque: empaque ?? 0,
     servicioCorte,
-    // costos fijos del taller ÷ prendas de referencia (vista previa; lo guardado lo
-    // calcula el server con el presupuesto exacto)
-    costoFijo: fijos
-      ? { num: BigInt(fijos.presupuestoMensual), den: BigInt(fijos.prendasReferencia) }
-      : undefined,
+    costoFijo,
     margen,
   });
+  const exactas = lineasCalculo.map(costoLinea);
+  const seccionDeFila = filas.map((f) => seccionDe(f, porId.get(f.insumoId)));
+  /** Subtotal de una sección: suma exacta de sus líneas, redondeada una vez. */
+  const subtotal = (s: Seccion) => redondear(sumarFracciones(exactas.filter((_, i) => seccionDeFila[i] === s)));
+  const totalExacto = sumarFracciones([...exactas, { num: BigInt((manoDeObra ?? 0) + (empaque ?? 0) + servicioCorte), den: 1n }, costoFijo ?? null]);
   const docenaFija = docenaUsd.trim() && PATRON_BS.test(docenaUsd.trim()) ? bs(docenaUsd) : null;
   const precioFijo = docenaFija != null && config ? { docena: docenaFija, tasa: config.tasaCambioUsd } : null;
+  const venta = precioFijo ? prendaBsDeDocenaUsd(precioFijo.docena, precioFijo.tasa) : calculo.precioVenta;
 
   const onGuardar = async () => {
     setError(null);
     if (!nombre.trim()) return setError('Falta el nombre de la ficha');
+    // se guardan en el orden de las secciones (y dentro de cada una, como están)
+    const ordenadas = filas
+      .map((f, i) => ({ f, i, s: ORDEN_SECCION[seccionDeFila[i]] }))
+      .sort((a, b) => a.s - b.s || a.i - b.i);
     const lineas: LineaCostoInput[] = [];
-    for (const [i, f] of filas.entries()) {
-      const l = aLineaInput(f, i);
+    for (const { f, s } of ordenadas) {
+      const sec = SECCIONES[s];
+      const l = aLineaInput(f, `${sec.titulo} · ${f.concepto.trim() || 'línea sin nombre'}`);
       if (typeof l === 'string') return setError(l);
       lineas.push(l);
     }
@@ -315,12 +426,32 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
       lineas,
     };
     const guardada = await guardar.mutateAsync({ id: ficha?.id ?? null, input });
+    setFilas(ordenadas.map((o) => o.f));
     setSucio(false);
     if (!ficha) navigate(`/costos/fichas/${guardada.id}`, { replace: true });
   };
 
-  const opcionesInsumo = (tipo: Tipo) =>
-    (insumos ?? []).filter((i) => (i.activo || filas.some((f) => f.insumoId === i.id)) && (!CATEGORIA_DE[tipo] || i.categoria === CATEGORIA_DE[tipo]));
+  /** Insumos que se pueden elegir en una fila (activos o ya usados en la ficha). */
+  const opcionesInsumo = (f: Fila) =>
+    insumos.filter(
+      (i) =>
+        (i.activo || filas.some((x) => x.insumoId === i.id)) &&
+        (f.tipo === 'tela_tizado'
+          ? i.categoria === 'tela'
+          : f.tipo === 'hilo'
+            ? i.categoria === 'hilo'
+            : i.categoria !== 'hilo' && seccionDeInsumo(i) === f.seccion),
+    );
+
+  const resumen: { titulo: string; monto: number }[] = [
+    { titulo: 'Materia prima', monto: subtotal('mp') },
+    { titulo: 'Mano de obra', monto: (manoDeObra ?? 0) + (empaque ?? 0) + servicioCorte },
+    { titulo: 'Insumos', monto: subtotal('insumos') },
+    { titulo: 'Avíos', monto: subtotal('avios') },
+    { titulo: 'Servicios', monto: subtotal('servicios') },
+    ...(filas.some((_, i) => seccionDeFila[i] === 'logistica') ? [{ titulo: 'Logística', monto: subtotal('logistica') }] : []),
+    { titulo: 'Costos indirectos', monto: calculo.costoFijo },
+  ];
 
   return (
     <div className="p-8">
@@ -332,7 +463,7 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
       </div>
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
-        <div className="grid flex-1 grid-cols-[6rem_1fr] gap-3">
+        <div className="grid min-w-80 flex-1 grid-cols-[6rem_1fr] gap-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-gray-500">Código</label>
             <input value={codigo} onChange={(e) => setCodigo(e.target.value)} className={claseInput} placeholder="31" />
@@ -346,119 +477,192 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
               placeholder="ej. CLASICO GSLN FRONT"
             />
           </div>
-        </div>
-        <ResumenCosto calculo={calculo} margen={margen} precioFijo={precioFijo} incompletoMO={manoDeObra == null} />
-      </div>
-
-      <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="text-sm font-semibold">Mano de obra y empaque</div>
-          <label className="mt-3 mb-1 block text-xs font-medium text-gray-500">Vinculada a un modelo de Taller · Pagos</label>
-          <select value={modeloId} onChange={(e) => setModeloId(e.target.value)} className={claseInput}>
-            <option value="">Sin vincular (escribir a mano)</option>
-            {modelos?.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
-              </option>
-            ))}
-          </select>
-          {vinculado ? (
-            <p className="mt-2 text-xs text-gray-500">
-              {manoDeObra != null
-                ? `Costura Bs ${formatBs(manoDeObra)} · empaque Bs ${formatBs(empaque ?? 0)} (Σ CT de la última versión)`
-                : 'Se toma de los CT del modelo al guardar.'}
-            </p>
-          ) : (
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-xs text-gray-500">Costura (Bs/prenda)</label>
-                <input value={manoBs} onChange={(e) => setManoBs(e.target.value)} inputMode="decimal" className={`mono ${claseInput}`} />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-gray-500">Empaque (Bs/prenda)</label>
-                <input value={empaqueBs} onChange={(e) => setEmpaqueBs(e.target.value)} inputMode="decimal" className={`mono ${claseInput}`} />
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="text-sm font-semibold">Servicio de corte</div>
-          <label className="mt-3 flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={servicio} onChange={(e) => setServicio(e.target.checked)} />
-            Corte interno (suma las tarifas de Configuración)
-          </label>
-          <p className="mt-2 text-xs text-gray-500">
-            {servicio ? `Bs ${formatBs(servicioCorte)} por prenda: búsqueda, trazado, doblado, corte y clasificación` : 'Corte externo: no suma'}
-          </p>
-        </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="text-sm font-semibold">Precio de venta</div>
-          <label className="mt-3 mb-1 block text-xs font-medium text-gray-500">Precio fijo de la docena ($us)</label>
-          <input
-            value={docenaUsd}
-            onChange={(e) => setDocenaUsd(e.target.value)}
-            inputMode="decimal"
-            placeholder={config ? `calculado: ${formatBs(docenaEnDolares(calculo.precioVenta, config.tasaCambioUsd))}` : ''}
-            className={`mono ${claseInput} max-w-40`}
-          />
-          {precioFijo ? (
-            <p className="mt-2 text-xs text-gray-500">
-              = Bs {formatBs(prendaBsDeDocenaUsd(precioFijo.docena, precioFijo.tasa))} por prenda al último tipo de cambio (
-              {precioFijo.tasa / 10_000}). Con precio fijo el margen no se usa.
-            </p>
-          ) : (
-            <>
-              <label className="mt-3 mb-1 block text-xs font-medium text-gray-500">Margen sobre el costo (%)</label>
-              <input
-                value={margenPct}
-                onChange={(e) => setMargenPct(e.target.value)}
-                inputMode="decimal"
-                placeholder={config ? `general: ${config.margenVenta / 100}` : ''}
-                className={`mono ${claseInput} max-w-32`}
-              />
-              <p className="mt-2 text-xs text-gray-500">
-                Sin precio fijo: costo + margen. Vacío = el margen general de Configuración (
-                {config ? pct(config.margenVenta) : '…'}).
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-5 overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-4 py-2.5">
-          <span className="text-sm font-semibold">Materiales y servicios por prenda</span>
-          <div className="flex flex-wrap gap-3 text-[13px] font-medium text-acento">
-            <button onClick={() => agregar('tela_tizado', 'Tela')} className="hover:underline">+ Tela</button>
-            <button onClick={() => agregar('hilo', 'Hilo')} className="hover:underline">+ Hilo</button>
-            <button onClick={() => agregar('por_prenda')} className="hover:underline">+ Insumo</button>
-            <button onClick={() => agregar('precio_prenda', 'Lavandería')} className="hover:underline">+ Lavandería / bordado</button>
-            <button onClick={() => agregar('prorrateo', 'Flete')} className="hover:underline">+ Logística</button>
+          <div className="col-span-2">
+            <label className="mb-1 block text-xs font-medium text-gray-500">
+              Vinculada a un modelo de Taller · Pagos (de ahí salen la costura y el empaque)
+            </label>
+            <select value={modeloId} onChange={(e) => setModeloId(e.target.value)} className={claseInput}>
+              <option value="">Sin vincular (costura y empaque a mano)</option>
+              {modelos?.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nombre}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
-        <table className="w-full text-sm">
+        <ResumenCosto
+          resumen={resumen}
+          total={calculo.total}
+          venta={venta}
+          margen={margen}
+          precioFijo={precioFijo}
+          docenaBs={redondear(porPrendas(totalExacto, 12))}
+          docenaUsd={config ? docenaEnDolares(calculo.total, config.tasaCambioUsd) : null}
+          tasa={config?.tasaCambioUsd ?? null}
+          aviso={
+            calculo.incompleto
+              ? 'Hay insumos sin precio (registrá una compra o el precio del envase): el costo es parcial.'
+              : manoDeObra == null
+                ? 'La mano de obra del modelo se calcula al guardar.'
+                : null
+          }
+        />
+      </div>
+
+      <div className="mt-5 overflow-x-auto rounded-xl border border-gray-300 bg-white shadow-sm">
+        <table className="w-full min-w-[980px] text-sm">
+          <colgroup>
+            <col className="w-48" />
+            <col />
+            <col className="w-40" />
+            <col className="w-64" />
+            <col className="w-36" />
+            <col className="w-28" />
+            <col className="w-10" />
+          </colgroup>
+          {/* materia prima */}
+          <SeccionLineas
+            sec={SECCIONES[0]}
+            filas={filas}
+            seccionDeFila={seccionDeFila}
+            subtotal={subtotal('mp')}
+            ctx={{ porId, hiloFicha, calculo, opcionesInsumo, cambiarFila, setFilas, agregar }}
+          />
+
+          {/* mano de obra: del modelo (CT) o a mano, servicio de corte y empaque */}
           <tbody>
-            {filas.map((f, i) => (
-              <FilaEditor
-                key={i}
-                f={f}
-                insumo={porId.get(f.insumoId)}
-                rindePorMetros={(() => {
-                  if (f.tipo !== 'hilo') return null;
-                  const r = rindeDeFila(f, porId.get(f.insumoId), hiloFicha);
-                  return r.porMetros && r.rendimiento ? Number(r.rendimiento.num) / Number(r.rendimiento.den) : null;
-                })()}
-                opciones={opcionesInsumo(f.tipo)}
-                costo={calculo.lineas[i]}
-                onCambiar={(c) => cambiarFila(i, c)}
-                onQuitar={() => setFilas((fs) => fs.filter((_, k) => k !== i))}
+            <EncabezadoSeccion
+              titulo="Mano de obra"
+              columnas={[vinculado ? 'Del modelo vinculado' : 'Escrita a mano', '', '', '']}
+              subtotal={(manoDeObra ?? 0) + (empaque ?? 0) + servicioCorte}
+            />
+            <FilaFija
+              concepto="Costura"
+              detalle={
+                vinculado ? (
+                  <span className="text-xs text-gray-500">Σ CT de las operaciones de costura (última versión)</span>
+                ) : (
+                  <span className="flex items-center gap-1.5 text-xs text-gray-500">
+                    Bs
+                    <input value={manoBs} onChange={(e) => setManoBs(e.target.value)} inputMode="decimal" className={`${claseCorto} w-24`} />
+                    por prenda
+                  </span>
+                )
+              }
+              monto={manoDeObra}
+            />
+            <FilaFija
+              concepto="Corte"
+              detalle={
+                <label className="flex items-center gap-2 text-xs text-gray-600">
+                  <input type="checkbox" checked={servicio} onChange={(e) => setServicio(e.target.checked)} />
+                  {servicio
+                    ? 'Corte interno: búsqueda, trazado, doblado, corte y clasificación (tarifas de Configuración)'
+                    : 'Corte externo: no suma'}
+                </label>
+              }
+              monto={servicioCorte}
+            />
+            <FilaFija
+              concepto="Empaque"
+              detalle={
+                vinculado ? (
+                  <span className="text-xs text-gray-500">Σ CT de las operaciones de empaque</span>
+                ) : (
+                  <span className="flex items-center gap-1.5 text-xs text-gray-500">
+                    Bs
+                    <input value={empaqueBs} onChange={(e) => setEmpaqueBs(e.target.value)} inputMode="decimal" className={`${claseCorto} w-24`} />
+                    por prenda
+                  </span>
+                )
+              }
+              monto={empaque}
+            />
+          </tbody>
+
+          {SECCIONES.slice(1).map((sec) =>
+            sec.id === 'logistica' && !filas.some((_, i) => seccionDeFila[i] === 'logistica') ? null : (
+              <SeccionLineas
+                key={sec.id}
+                sec={sec}
+                filas={filas}
+                seccionDeFila={seccionDeFila}
+                subtotal={subtotal(sec.id)}
+                ctx={{ porId, hiloFicha, calculo, opcionesInsumo, cambiarFila, setFilas, agregar }}
               />
-            ))}
-            {filas.length === 0 && (
-              <tr>
-                <td className="px-4 py-8 text-center text-gray-500">Agregá la tela, los hilos y los insumos del modelo.</td>
-              </tr>
-            )}
+            ),
+          )}
+
+          <CostosIndirectos fijos={fijos} costoFijo={calculo.costoFijo} />
+
+          {/* costo, margen y precio, como el pie de la hoja */}
+          <tbody className="border-t-2 border-gray-400">
+            <tr className="bg-gray-50">
+              <td colSpan={5} className="px-4 py-2 text-right text-sm font-semibold uppercase tracking-wide">
+                Costo por prenda
+              </td>
+              <td className="mono px-2 py-2 text-right text-base font-bold">{formatBs(calculo.total)}</td>
+              <td />
+            </tr>
+            <tr>
+              <td colSpan={5} className="px-4 py-2 text-right">
+                {precioFijo ? (
+                  <span className="text-sm text-gray-600">
+                    Precio fijo: $us {formatBs(precioFijo.docena)} la docena al T/C {precioFijo.tasa / 10_000} · te deja
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-2 text-sm text-gray-600">
+                    Margen
+                    <input
+                      value={margenPct}
+                      onChange={(e) => setMargenPct(e.target.value)}
+                      inputMode="decimal"
+                      placeholder={config ? String(config.margenVenta / 100) : ''}
+                      title="Vacío = el margen general de Configuración"
+                      className={`${claseCorto} w-16`}
+                    />
+                    %
+                  </span>
+                )}
+              </td>
+              <td className={`mono px-2 py-2 text-right font-semibold ${venta - calculo.total < 0 ? 'text-error' : 'text-ok'}`}>
+                {formatBs(venta - calculo.total)}
+              </td>
+              <td />
+            </tr>
+            <tr className="bg-ok-suave">
+              <td colSpan={5} className="px-4 py-2 text-right text-sm font-semibold uppercase tracking-wide">
+                Precio de venta por prenda
+              </td>
+              <td className="mono px-2 py-2 text-right text-base font-bold text-ok">{formatBs(venta)}</td>
+              <td />
+            </tr>
+            <tr>
+              <td colSpan={7} className="px-4 py-3">
+                <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 text-sm">
+                  <span className="text-gray-600">
+                    Docena:{' '}
+                    <span className="mono font-semibold">
+                      costo Bs {formatBs(redondear(porPrendas(totalExacto, 12)))}
+                      {config ? ` · $us ${formatBs(docenaEnDolares(calculo.total, config.tasaCambioUsd))}` : ''}
+                    </span>
+                  </span>
+                  <label className="inline-flex items-center gap-2 text-gray-600">
+                    Precio fijo de la docena $us
+                    <input
+                      value={docenaUsd}
+                      onChange={(e) => setDocenaUsd(e.target.value)}
+                      inputMode="decimal"
+                      placeholder={config ? formatBs(docenaEnDolares(calculo.precioVenta, config.tasaCambioUsd)) : ''}
+                      title="Vacío = costo + margen"
+                      className={`${claseCorto} w-24`}
+                    />
+                  </label>
+                  {config && <span className="text-gray-500">T/C {config.tasaCambioUsd / 10_000}</span>}
+                </div>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -504,7 +708,7 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
           merma) ÷ metros del cono. Los hilos sin yardas cargadas usan el "rinde" escrito a mano.
         </p>
         <MedirHilo
-          insumos={insumos ?? []}
+          insumos={insumos}
           onUsar={(metros) => {
             setMetrosHilo({ ...metrosHilo, ...metros });
             setMermaHilo('0');
@@ -516,9 +720,7 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
         cierres={cierres}
         setCierres={setCierres}
         medidas={[
-          ...new Set(
-            (insumos ?? []).filter((i) => i.categoria === 'cierre' && i.medidaCm).map((i) => i.medidaCm!),
-          ),
+          ...new Set(insumos.filter((i) => i.categoria === 'cierre' && i.medidaCm).map((i) => i.medidaCm!)),
         ].sort((a, b) => a - b)}
       />
 
@@ -573,55 +775,210 @@ function Editor({ ficha }: { ficha: FichaCostoDetalleDTO | null }) {
   );
 }
 
+/** Resumen arriba a la derecha: cada sección, el costo y el precio. */
 function ResumenCosto({
-  calculo,
+  resumen,
+  total,
+  venta,
   margen,
   precioFijo,
-  incompletoMO,
+  docenaBs,
+  docenaUsd,
+  tasa,
+  aviso,
 }: {
-  calculo: ReturnType<typeof costoFicha>;
+  resumen: { titulo: string; monto: number }[];
+  total: number;
+  venta: number;
   margen: number;
   precioFijo: { docena: number; tasa: number } | null;
-  incompletoMO: boolean;
+  docenaBs: number;
+  docenaUsd: number | null;
+  tasa: number | null;
+  aviso: string | null;
 }) {
-  const venta = precioFijo ? prendaBsDeDocenaUsd(precioFijo.docena, precioFijo.tasa) : calculo.precioVenta;
-  const fila = (t: string, v: number) => (
-    <div className="flex justify-between gap-6">
-      <span className="text-gray-500">{t}</span>
-      <span className="mono">Bs {formatBs(v)}</span>
-    </div>
-  );
   return (
-    <div className="min-w-64 rounded-xl border border-gray-300 bg-white p-4 text-sm shadow-sm">
-      {fila('Materiales y servicios', calculo.materiales)}
-      {fila('Costura', calculo.manoDeObra)}
-      {fila('Empaque', calculo.empaque)}
-      {fila('Servicio de corte', calculo.servicioCorte)}
-      {fila('Costos fijos del taller', calculo.costoFijo)}
+    <div className="min-w-72 rounded-xl border border-gray-300 bg-white p-4 text-sm shadow-sm">
+      {resumen.map((r) => (
+        <div key={r.titulo} className="flex justify-between gap-6">
+          <span className="text-gray-500">{r.titulo}</span>
+          <span className="mono">{formatBs(r.monto)}</span>
+        </div>
+      ))}
       <div className="mt-2 flex justify-between gap-6 border-t border-gray-200 pt-2">
         <span className="font-semibold">Costo por prenda</span>
-        <span className="mono text-lg font-semibold">Bs {formatBs(calculo.total)}</span>
+        <span className="mono text-lg font-semibold">Bs {formatBs(total)}</span>
       </div>
-      <div className="flex justify-between gap-6">
+      <div className="flex justify-between gap-6 text-xs text-gray-500">
+        <span>Docena</span>
+        <span className="mono">
+          Bs {formatBs(docenaBs)}
+          {docenaUsd != null && ` · $us ${formatBs(docenaUsd)}`}
+        </span>
+      </div>
+      <div className="mt-1 flex justify-between gap-6">
         <span className="text-gray-500">
           {precioFijo ? `Venta ($us ${formatBs(precioFijo.docena)} la docena)` : `Venta (+${pct(margen)})`}
         </span>
         <span className="mono font-semibold text-ok">Bs {formatBs(venta)}</span>
       </div>
-      {precioFijo && (
-        <div className="flex justify-between gap-6">
-          <span className="text-gray-500">Te deja por prenda</span>
-          <span className={`mono font-semibold ${venta - calculo.total < 0 ? 'text-error' : 'text-ok'}`}>
-            Bs {formatBs(venta - calculo.total)}
-          </span>
-        </div>
-      )}
-      {(calculo.incompleto || incompletoMO) && (
-        <p className="mt-2 text-xs text-amber-700">
-          {calculo.incompleto ? 'Hay insumos sin precio (registrá una compra): el costo es parcial.' : 'La mano de obra del modelo se calcula al guardar.'}
-        </p>
-      )}
+      {tasa != null && <div className="text-right text-[11px] text-gray-400">T/C {tasa / 10_000}</div>}
+      {aviso && <p className="mt-2 max-w-72 text-xs text-amber-700">{aviso}</p>}
     </div>
+  );
+}
+
+/** Fila gris de título de sección, con sus columnas y su subtotal. */
+function EncabezadoSeccion({
+  titulo,
+  columnas,
+  subtotal,
+  acciones,
+}: {
+  titulo: string;
+  columnas: [string, string, string, string];
+  subtotal: number;
+  acciones?: ReactNode;
+}) {
+  return (
+    <tr className="border-y border-gray-300 bg-gray-200/70 text-[11px] font-semibold uppercase tracking-wide text-gray-600">
+      <td className="whitespace-nowrap px-4 py-1.5 text-[13px] text-gray-900">{titulo}</td>
+      <td className="px-2 py-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>{columnas[0]}</span>
+          {acciones && <span className="flex flex-wrap gap-3 text-[12px] normal-case tracking-normal text-acento">{acciones}</span>}
+        </div>
+      </td>
+      <td className="px-2 py-1.5">{columnas[1]}</td>
+      <td className="px-2 py-1.5">{columnas[2]}</td>
+      <td className="px-2 py-1.5 text-right">{columnas[3]}</td>
+      <td className="mono px-2 py-1.5 text-right text-[13px] text-gray-900">{formatBs(subtotal)}</td>
+      <td />
+    </tr>
+  );
+}
+
+/** Fila que no es una línea de la ficha (mano de obra). */
+function FilaFija({ concepto, detalle, monto }: { concepto: string; detalle: ReactNode; monto: number | null }) {
+  return (
+    <tr className="border-b border-gray-200/70 last:border-0">
+      <td className="px-4 py-2 font-medium">{concepto}</td>
+      <td colSpan={4} className="px-2 py-2">
+        {detalle}
+      </td>
+      <td className="mono px-2 py-2 text-right font-semibold">{monto != null ? formatBs(monto) : '—'}</td>
+      <td />
+    </tr>
+  );
+}
+
+interface ContextoFilas {
+  porId: Map<string, InsumoDTO>;
+  hiloFicha: HiloFicha;
+  calculo: ReturnType<typeof costoFicha>;
+  opcionesInsumo: (f: Fila) => InsumoDTO[];
+  cambiarFila: (i: number, c: Partial<Fila>) => void;
+  setFilas: Dispatch<SetStateAction<Fila[]>>;
+  agregar: (seccion: Seccion, tipo: Tipo, concepto: string) => void;
+}
+
+/** Una sección de líneas editables (materia prima, insumos, avíos…). */
+function SeccionLineas({
+  sec,
+  filas,
+  seccionDeFila,
+  subtotal,
+  ctx,
+}: {
+  sec: (typeof SECCIONES)[number];
+  filas: Fila[];
+  seccionDeFila: Seccion[];
+  subtotal: number;
+  ctx: ContextoFilas;
+}) {
+  const indices = filas.map((_, i) => i).filter((i) => seccionDeFila[i] === sec.id);
+  return (
+    <tbody>
+      <EncabezadoSeccion
+        titulo={sec.titulo}
+        columnas={sec.columnas}
+        subtotal={subtotal}
+        acciones={sec.agregar.map((a) => (
+          <button key={a.etiqueta} onClick={() => ctx.agregar(sec.id, a.tipo, a.concepto)} className="hover:underline">
+            {a.etiqueta}
+          </button>
+        ))}
+      />
+      {indices.map((i) => {
+        const f = filas[i];
+        const ins = ctx.porId.get(f.insumoId);
+        const rinde = f.tipo === 'hilo' ? rindeDeFila(f, ins, ctx.hiloFicha) : null;
+        return (
+          <FilaEditor
+            key={i}
+            f={f}
+            insumo={ins}
+            rindePorMetros={
+              rinde?.porMetros && rinde.rendimiento ? Number(rinde.rendimiento.num) / Number(rinde.rendimiento.den) : null
+            }
+            opciones={ctx.opcionesInsumo(f)}
+            costo={ctx.calculo.lineas[i]}
+            onCambiar={(c) => ctx.cambiarFila(i, c)}
+            onQuitar={() => ctx.setFilas((fs) => fs.filter((_, k) => k !== i))}
+          />
+        );
+      })}
+      {indices.length === 0 && (
+        <tr>
+          <td colSpan={7} className="px-4 py-2 text-xs text-gray-400">
+            {sec.vacia}
+          </td>
+        </tr>
+      )}
+    </tbody>
+  );
+}
+
+/** Costos fijos del taller repartidos por prenda, por grupo (como "CTO IND"). */
+function CostosIndirectos({ fijos, costoFijo }: { fijos: CostosFijosMesDTO | undefined; costoFijo: number }) {
+  const grupos = fijos
+    ? [...new Set(fijos.presupuestoDetalle.map((d) => d.grupo))].map((g) => ({
+        grupo: g,
+        items: fijos.presupuestoDetalle.filter((d) => d.grupo === g),
+      }))
+    : [];
+  return (
+    <tbody>
+      <EncabezadoSeccion titulo="Costos indirectos" columnas={['Gastos fijos del taller', '', 'Al mes', 'Por prenda']} subtotal={costoFijo} />
+      {grupos.map(({ grupo, items }) => (
+        <Fragment key={grupo}>
+          <tr>
+            <td colSpan={7} className="px-4 pt-2 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              {grupo === 'prestamos' ? 'Financieros (préstamos)' : ETIQUETA_GRUPO[grupo]}
+            </td>
+          </tr>
+          {items.map((d) => (
+            <tr key={d.nombre} className="text-gray-700">
+              <td colSpan={3} className="py-0.5 pr-2 pl-7">
+                {d.nombre}
+              </td>
+              <td className="mono px-2 py-0.5 text-right text-gray-500">{formatBs(d.mensual)}</td>
+              <td className="mono px-2 py-0.5 text-right">{formatBs(d.porPrenda)}</td>
+              <td />
+              <td />
+            </tr>
+          ))}
+        </Fragment>
+      ))}
+      <tr>
+        <td colSpan={7} className="px-4 pt-1 pb-3 text-xs text-gray-500">
+          {fijos
+            ? `Bs ${formatBs(fijos.presupuestoMensual)} al mes ÷ ${fijos.prendasReferencia.toLocaleString('es-BO')} prendas de referencia. `
+            : ''}
+          Se cargan en Costos → Costos fijos; el subtotal sale de la suma exacta.
+        </td>
+      </tr>
+    </tbody>
   );
 }
 
@@ -647,11 +1004,28 @@ function FilaEditor({
     f.tipo === 'tela_tizado' && PATRON_DECIMAL.test(f.largoM.trim()) && entero(f.prendasPorCapa) > 0
       ? Number(f.largoM.replace(',', '.')) / entero(f.prendasPorCapa)
       : null;
+  const { precio, referencia } = precioDe(insumo);
+  const compra = insumo?.ultimaCompra ?? null;
+  // tela comprada en dólares: el precio del metro en $us, como en la hoja
+  const usdPorUnidad = compra?.montoUsd != null ? compra.montoUsd / 100 / (compra.cantidad / 1000) : null;
+  const envase = (() => {
+    if (!insumo) return null;
+    if (f.tipo === 'tela_tizado' || insumo.categoria === 'tela') {
+      return insumo.anchoCm ? `${(insumo.anchoCm / 100).toFixed(2)} m` : null;
+    }
+    if (f.tipo === 'hilo') {
+      return insumo.yardasPorCono ? `cono ${insumo.yardasPorCono.toLocaleString('es-BO')} yd` : `por ${insumo.unidad}`;
+    }
+    if (insumo.unidadesPorEnvase) {
+      const p = insumo.precioEnvase != null ? ` · Bs ${formatBs(insumo.precioEnvase)}` : '';
+      return `${insumo.unidadesPorEnvase.toLocaleString('es-BO')} ${insumo.unidad}${p}`;
+    }
+    return `por ${insumo.unidad}`;
+  })();
   return (
-    <tr className="border-b border-gray-200/70 even:bg-slate-100 align-top last:border-0">
-      <td className="w-44 px-4 py-2">
+    <tr className="border-b border-gray-200/70 align-top last:border-0 hover:bg-slate-50">
+      <td className="px-4 py-2">
         <input value={f.concepto} onChange={(e) => onCambiar({ concepto: e.target.value })} className={claseInput} />
-        <div className="mt-0.5 text-[11px] text-gray-400">{ETIQUETA_TIPO_LINEA[f.tipo]}</div>
       </td>
       <td className="px-2 py-2">
         {conInsumo ? (
@@ -671,43 +1045,36 @@ function FilaEditor({
                 </option>
               ))}
             </select>
-            {insumo && (
-              <div className="mt-0.5 text-[11px] text-gray-500">
-                {detalleInsumo(insumo) || insumo.unidad} ·{' '}
-                {insumo.precioUnitarioBs != null ? (
-                  `${bsUnitario(insumo.precioUnitarioBs)}/${insumo.unidad}`
-                ) : (
-                  <span className="text-amber-700">sin compras</span>
-                )}
+            {insumo && detalleInsumo(insumo) && (
+              <div className="mt-0.5 truncate text-[11px] text-gray-400" title={detalleInsumo(insumo)}>
+                {detalleInsumo(insumo)}
               </div>
             )}
           </>
-        ) : f.tipo === 'precio_prenda' ? (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">Bs/prenda</span>
-            <input value={f.precioBs} onChange={(e) => onCambiar({ precioBs: e.target.value })} inputMode="decimal" className={`mono ${claseInput} max-w-28`} />
+        ) : f.tipo === 'prorrateo' ? (
+          <div className="flex items-center gap-1.5 text-xs text-gray-500">
+            Bs
+            <input value={f.montoBs} onChange={(e) => onCambiar({ montoBs: e.target.value })} inputMode="decimal" className={`${claseCorto} w-24`} />
+            entre
+            <input value={f.prendas} onChange={(e) => onCambiar({ prendas: e.target.value })} inputMode="numeric" className={`${claseCorto} w-20`} />
+            prendas
           </div>
         ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">Bs</span>
-            <input value={f.montoBs} onChange={(e) => onCambiar({ montoBs: e.target.value })} inputMode="decimal" className={`mono ${claseInput} max-w-28`} />
-            <span className="text-xs text-gray-500">entre</span>
-            <input value={f.prendas} onChange={(e) => onCambiar({ prendas: e.target.value })} inputMode="numeric" className={`mono ${claseInput} max-w-24`} />
-            <span className="text-xs text-gray-500">prendas</span>
-          </div>
+          <span className="text-xs text-gray-400">{ETIQUETA_TIPO_LINEA[f.tipo]}</span>
         )}
       </td>
-      <td className="w-64 px-2 py-2">
+      <td className="px-2 py-2 pt-3 text-xs text-gray-600">{envase}</td>
+      <td className="px-2 py-2">
         {f.tipo === 'tela_tizado' && (
           <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <input value={f.largoM} onChange={(e) => onCambiar({ largoM: e.target.value })} placeholder="largo m" inputMode="decimal" className={`mono ${claseInput} max-w-20`} />
+            <input value={f.largoM} onChange={(e) => onCambiar({ largoM: e.target.value })} placeholder="largo m" inputMode="decimal" className={`${claseCorto} w-20`} />
             ÷
-            <input value={f.prendasPorCapa} onChange={(e) => onCambiar({ prendasPorCapa: e.target.value })} placeholder="prendas" inputMode="numeric" className={`mono ${claseInput} max-w-20`} />
+            <input value={f.prendasPorCapa} onChange={(e) => onCambiar({ prendasPorCapa: e.target.value })} placeholder="prendas" inputMode="numeric" className={`${claseCorto} w-16`} />
             {consumo != null && <span className="mono whitespace-nowrap">= {consumo.toFixed(3)} m</span>}
           </div>
         )}
         {f.tipo === 'hilo' && rindePorMetros != null && (
-          <div className="text-xs text-gray-500" title="Yardas del cono ÷ metros por prenda (con la merma) de esta ficha">
+          <div className="pt-1 text-xs text-gray-500" title="Yardas del cono ÷ metros por prenda (con la merma) de esta ficha">
             rinde <span className="mono font-semibold text-gray-700">{Math.round(rindePorMetros)}</span> prendas/cono
             <span className="text-gray-400"> · por metros</span>
           </div>
@@ -720,22 +1087,54 @@ function FilaEditor({
               onChange={(e) => onCambiar({ rendimiento: e.target.value })}
               placeholder={insumo?.rendimiento?.toString() ?? '—'}
               inputMode="numeric"
-              className={`mono ${claseInput} max-w-20`}
+              className={`${claseCorto} w-20`}
             />
             prendas/cono
           </div>
         )}
         {f.tipo === 'por_prenda' && (
           <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <input value={f.cantidad} onChange={(e) => onCambiar({ cantidad: e.target.value })} inputMode="decimal" className={`mono ${claseInput} max-w-20`} />
+            <input value={f.cantidad} onChange={(e) => onCambiar({ cantidad: e.target.value })} inputMode="decimal" className={`${claseCorto} w-20`} />
             {insumo?.unidad ?? 'u.'} por prenda
           </div>
         )}
       </td>
-      <td className="mono w-28 px-2 py-2 pt-3.5 text-right font-semibold">
-        {costo != null ? `Bs ${formatBs(costo)}` : <span className="text-xs font-normal text-amber-700">sin precio</span>}
+      <td className="px-2 py-2 text-right text-xs">
+        {f.tipo === 'precio_prenda' ? (
+          <input
+            value={f.precioBs}
+            onChange={(e) => onCambiar({ precioBs: e.target.value })}
+            inputMode="decimal"
+            placeholder="0.00"
+            className={`${claseCorto} w-24`}
+          />
+        ) : conInsumo && insumo ? (
+          precio ? (
+            <div className="pt-1">
+              <div className="mono text-gray-700">
+                {bsUnitario(Number(precio.num) / Number(precio.den) / 100)}/{insumo.unidad}
+              </div>
+              {usdPorUnidad != null && (
+                <div className="mono text-[11px] text-gray-400">
+                  $us {usdPorUnidad.toLocaleString('es-BO', { maximumFractionDigits: 4 })}
+                  {compra?.tasaCambio ? ` × ${compra.tasaCambio / 10_000}` : ''}
+                </div>
+              )}
+              {referencia && (
+                <div className="text-[11px] text-amber-700" title="Sin compras: precio del envase ÷ unidades">
+                  ref. del envase
+                </div>
+              )}
+            </div>
+          ) : (
+            <span className="text-amber-700">sin compras</span>
+          )
+        ) : null}
       </td>
-      <td className="w-10 px-2 py-2 pt-3 text-center">
+      <td className="mono px-2 py-2 pt-3 text-right font-semibold">
+        {costo != null ? formatBs(costo) : <span className="text-xs font-normal text-amber-700">sin precio</span>}
+      </td>
+      <td className="px-2 py-2 pt-3 text-center">
         <button onClick={onQuitar} title="Quitar línea" className="text-gray-400 hover:text-error">
           ✕
         </button>
@@ -743,6 +1142,7 @@ function FilaEditor({
     </tr>
   );
 }
+
 
 /** Requerimiento de insumos: qué cierre lleva cada talla de este modelo
  *  (docs/PLAN_REQUERIMIENTO.md). Sin filas, se usa la regla por defecto. */

@@ -62,6 +62,21 @@ Por versión de modelo, costo **por prenda**:
 
 Sirve para modelos en producción y para modelos futuros (antes de cortar).
 
+**Estructura de la ficha (2026-11-20, como la hoja de costos del dueño).** La pantalla se ordena por
+secciones, cada una con su subtotal (suma exacta, redondeada una vez): **Materia prima** (telas: tizado
+o metros por prenda), **Mano de obra** (costura y empaque del modelo, servicio de corte), **Insumos**
+(hilos, cierres y talla tejida), **Avíos** (botón, remache, tags, cuero, bolsa, placa…), **Servicios**
+(lavandería, bordado, láser, serigrafía), **Logística** (montos repartidos; solo si hay) y **Costos
+indirectos** (cada gasto fijo y cuota de préstamo, al mes y por prenda, por grupo). Abajo: costo por
+prenda, margen, precio de venta, docena en Bs y $us, precio fijo de la docena y T/C. La sección de cada
+línea **no se guarda**: sale del tipo de línea y de la categoría del insumo (tela → materia prima;
+hilo, cierre o insumo "uno por talla" → insumos; el resto → avíos). Al guardar, las líneas quedan en el
+orden de las secciones.
+
+**Precio de referencia.** Un insumo **sin compras** se costea con el precio de su envase ÷ las unidades
+del envase (sin unidades, el envase es una unidad: el cono). La ficha lo marca "ref. del envase"; con
+la primera compra manda la compra. Vale también para el costo real del corte y la proyección.
+
 ### Etapa 3 — Costo real de cada corte
 Con lo que **de verdad** pasó en el corte: tela según tizado y su compra, lo pagado en costura,
 empaque, servicio de corte y envíos a lavandería/bordado → costo real por prenda y diferencia con la
@@ -215,3 +230,8 @@ y la proyección suman el costo fijo por prenda. Solo consulta: no toca pagos.
   (guardada en la base, achicada a ≤1000 px por el panel), tallas, colores, descripción y precio por
   docena en Bs y $us; "mostrar costos" apagado para mostrarlo o imprimirlo al cliente. Migración
   `20261023220000_catalogo_productos`. 392 tests en verde.
+- **2026-11-20** — Ficha de costo ordenada por secciones como la hoja Excel del dueño (materia prima,
+  mano de obra, insumos, avíos, servicios, logística, costos indirectos con el detalle de cada gasto, y
+  costo / margen / precio / docena abajo). Insumos sin compras se costean con el precio de su envase
+  ("ref. del envase"). `CostosFijosMesDTO.presupuestoDetalle`, `LineaCostoDTO.precioReferencia`,
+  `UltimaCompraDTO.montoUsd/tasaCambio` (precio de la tela en $us). Sin migración. 440 tests en verde.

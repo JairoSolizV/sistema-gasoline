@@ -12,6 +12,8 @@ export interface UltimaCompraDTO {
   tienda: string;
   precioTotal: number; // centavos Bs
   cantidad: number; // milésimas
+  montoUsd: number | null; // comprada en $us: centavos de $us (para mostrar el precio en $us)
+  tasaCambio: number | null; // diezmilésimos
 }
 
 export interface InsumoDTO {
@@ -80,6 +82,7 @@ export interface LineaCostoDTO {
   prendas: number | null;
   precio: number | null;
   costo: number | null; // centavos por prenda, redondeado; null = sin precio
+  precioReferencia: boolean; // el insumo no tiene compras: se usó el precio de su envase
 }
 
 export interface FichaCostoResumenDTO {
@@ -275,6 +278,9 @@ export interface CostosFijosMesDTO {
   presupuestoMensual: number;
   prendasReferencia: number; // Configuración (1500)
   porPrendaFicha: number;
+  /** de qué está hecho el presupuesto (para la ficha): cada gasto activo (parte
+   *  del taller) y cada cuota de préstamo, al mes y por prenda (redondeados uno a uno) */
+  presupuestoDetalle: { nombre: string; grupo: GrupoGastoFijo | 'prestamos'; mensual: number; porPrenda: number }[];
   simulacion: { prendas: number; porPrenda: number }[]; // 1500 / 2000 / 3000 / 4000
 }
 

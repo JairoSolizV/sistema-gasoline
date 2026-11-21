@@ -2,7 +2,7 @@
 // números salen del corte 31 del catálogo local (tela a $us 3 × 11.85, tizado de
 // 10.12 m con 10 prendas por capa, hilos por rendimiento de cono).
 import { describe, expect, test } from 'vitest';
-import { aBolivianos, costoFicha, costoLinea, precioUnitario, redondear } from '@taller/shared';
+import { aBolivianos, costoFicha, costoLinea, precioDeInsumo, precioUnitario, redondear } from '@taller/shared';
 
 // tela MR 11-1: 1 800 m comprados a Bs 35.55 el metro
 const tela = precioUnitario({ precioTotal: 6_399_000, cantidad: 1_800_000 });
@@ -37,6 +37,28 @@ describe('líneas de la ficha (por prenda)', () => {
 
   test('un insumo sin compras no tiene precio', () => {
     expect(costoLinea({ tipo: 'por_prenda', cantidad: 1000, precio: null })).toBeNull();
+  });
+
+  test('sin compras se usa el precio de referencia del envase; con compras manda la última', () => {
+    // cierre: bolsa de 120 a Bs 175 (hoja de costos del dueño) → 1.4583 → 1.46
+    const ref = precioDeInsumo({ ultimaCompra: null, precioEnvase: 17_500, unidadesPorEnvase: 120 });
+    expect(ref.referencia).toBe(true);
+    expect(redondear(costoLinea({ tipo: 'por_prenda', cantidad: 1000, precio: ref.precio })!)).toBe(146);
+    // hilo: el envase es el cono (sin unidades por envase)
+    const hilo = precioDeInsumo({ ultimaCompra: null, precioEnvase: 3000, unidadesPorEnvase: null });
+    expect(redondear(costoLinea({ tipo: 'hilo', rendimiento: { num: 100n, den: 1n }, precio: hilo.precio })!)).toBe(30);
+    // con una compra, el envase no cuenta
+    const comprado = precioDeInsumo({
+      ultimaCompra: { precioTotal: 20_000, cantidad: 120_000 },
+      precioEnvase: 17_500,
+      unidadesPorEnvase: 120,
+    });
+    expect(comprado.referencia).toBe(false);
+    expect(redondear(costoLinea({ tipo: 'por_prenda', cantidad: 1000, precio: comprado.precio })!)).toBe(167);
+    expect(precioDeInsumo({ ultimaCompra: null, precioEnvase: null, unidadesPorEnvase: 100 })).toEqual({
+      precio: null,
+      referencia: false,
+    });
   });
 });
 
