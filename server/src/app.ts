@@ -22,12 +22,17 @@ import { surtidoRouter } from './modules/surtido/routes.js';
 import { requerimientoRouter } from './modules/requerimiento/routes.js';
 import { usuariosRouter } from './modules/usuarios/routes.js';
 import { recepcionesRouter } from './modules/recepciones/routes.js';
+import { pdfRouter } from './modules/pdf/routes.js';
 
 // authObligatoria: el server real (server.ts) lo activa; los tests de módulos
 // llaman crearApp() sin auth (la prueban aparte en auth.test.ts con tokens).
 export function crearApp({ authObligatoria = false } = {}) {
   const app = express();
-  app.use(express.json({ limit: '3mb' })); // fotos del catálogo (ya achicadas por el panel)
+  // fotos del catálogo (ya achicadas por el panel): 3 MB; el PDF recibe la
+  // página entera (con las fotos del catálogo adentro), hasta 20 MB
+  const json = express.json({ limit: '3mb' });
+  const jsonPdf = express.json({ limit: '20mb' });
+  app.use((req, res, next) => (req.path === '/api/v1/pdf' ? jsonPdf : json)(req, res, next));
 
   // Rutas públicas (sin token): salud y login.
   app.get('/api/v1/health', (_req, res) => {
@@ -54,6 +59,7 @@ export function crearApp({ authObligatoria = false } = {}) {
   app.use('/api/v1/reportes', reportesRouter);
   app.use('/api/v1/usuarios', usuariosRouter);
   app.use('/api/v1/recepciones', recepcionesRouter);
+  app.use('/api/v1/pdf', pdfRouter);
   app.use('/api/v1', modelosRouter);
   app.use('/api/v1', plantillasRouter);
   app.use('/api/v1', surtidoRouter);

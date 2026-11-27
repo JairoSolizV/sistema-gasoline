@@ -92,7 +92,7 @@ export function SurtidoLavanderia({
             >
               Cambiar colores
             </button>
-            <BotonImprimir texto="Imprimir hoja" alElegir={onImprimir} />
+            <BotonImprimir texto="Imprimir hoja" alElegir={onImprimir} archivo={`Surtido lavanderia corte ${corte.codigo}`} />
             {yaEnviadasLavanderia === 0 && !corte.historico && (
               <button
                 onClick={() => setModalEnvio(true)}

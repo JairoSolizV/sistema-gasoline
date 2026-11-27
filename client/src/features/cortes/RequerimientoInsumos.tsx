@@ -49,7 +49,7 @@ export function RequerimientoInsumos({
             en inventario · no registra compras
           </div>
         </div>
-        {r && <BotonImprimir texto="Imprimir" alElegir={onImprimir} />}
+        {r && <BotonImprimir texto="Imprimir" alElegir={onImprimir} archivo={`Requerimiento corte ${corte.codigo}`} />}
       </div>
 
       {isLoading && <p className="px-5 py-4 text-sm text-gray-500">Calculando…</p>}

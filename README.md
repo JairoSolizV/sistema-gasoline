@@ -32,6 +32,8 @@ docker compose up --build
 - API: `http://localhost:3001/api/v1`
 - Las demás máquinas del taller acceden por la **IP local** del equipo servidor
   (ej. `http://192.168.1.20:8080`).
+- La imagen de la API incluye **Chromium** para el botón *Descargar PDF* (`docs/PLAN_PDF.md`);
+  por eso la primera construcción tarda más.
 
 ## Opción B — Desarrollo (Node local)
 
@@ -58,6 +60,8 @@ docker compose up --build
    Si ya tenías modelos cargados de antes del catálogo, podés armarlo aparte con
    `npm run catalogo:backfill` (también idempotente, no modifica ni borra nada).
 5. **Levantar la API.** En `server/`: `npm run dev` → `http://localhost:3001/api/v1`.
+   (Para *Descargar PDF* hace falta Chromium: `CHROMIUM_PATH` a su ejecutable y
+   `PDF_BASE_URL=http://localhost:5173/`.)
    Escucha en `0.0.0.0` (acceso por IP local).
 6. **Levantar el panel.** En `client/`: `npm run dev` → `http://localhost:5173`
    (proxya `/api` a la API local).

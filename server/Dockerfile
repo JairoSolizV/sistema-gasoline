@@ -2,7 +2,10 @@
 FROM node:22-slim AS base
 WORKDIR /app
 # openssl: requerido por Prisma en debian-slim
-RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+# chromium: para sacar el PDF de las hojas (docs/PLAN_PDF.md); las letras IBM
+# Plex las toma del panel (vienen con él)
+RUN apt-get update -y   && apt-get install -y --no-install-recommends openssl chromium fonts-noto-color-emoji   && rm -rf /var/lib/apt/lists/*
+ENV CHROMIUM_PATH=/usr/bin/chromium
 
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/

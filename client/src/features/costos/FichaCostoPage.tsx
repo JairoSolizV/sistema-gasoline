@@ -39,6 +39,7 @@ import { useModelos } from '../../api/modelos';
 import { ErrorApi } from '../../api/client';
 import { Modal } from '../../components/Modal';
 import { ETIQUETA_GRUPO } from './FijosTab';
+import { COLOR_CUENTA, COLOR_GRUPO_FIJO, items, type ColorCuenta, type CuentaFicha } from './colores';
 import { detalleInsumo } from './InsumosTab';
 import {
   aCentesimasPct,
@@ -443,18 +444,24 @@ function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumo
             : i.categoria !== 'hilo' && seccionDeInsumo(i) === f.seccion),
     );
 
-  const resumen: { titulo: string; monto: number }[] = [
-    { titulo: 'Materia prima', monto: subtotal('mp') },
-    { titulo: 'Mano de obra', monto: (manoDeObra ?? 0) + (empaque ?? 0) + servicioCorte },
-    { titulo: 'Insumos', monto: subtotal('insumos') },
-    { titulo: 'Avíos', monto: subtotal('avios') },
-    { titulo: 'Servicios', monto: subtotal('servicios') },
-    ...(filas.some((_, i) => seccionDeFila[i] === 'logistica') ? [{ titulo: 'Logística', monto: subtotal('logistica') }] : []),
-    { titulo: 'Costos indirectos', monto: calculo.costoFijo },
+  // cuántos ítems tiene cada cuenta (para dimensionarla de un vistazo)
+  const cuantas = (s: Seccion) => seccionDeFila.filter((x) => x === s).length;
+  const itemsMano = [manoDeObra, servicioCorte, empaque].filter((m) => (m ?? 0) > 0).length;
+  const itemsFijos = fijos?.presupuestoDetalle.length ?? 0;
+  const resumen: ResumenCuenta[] = [
+    { cuenta: 'mp', titulo: 'Materia prima', monto: subtotal('mp'), cantidad: cuantas('mp') },
+    { cuenta: 'mano', titulo: 'Mano de obra', monto: (manoDeObra ?? 0) + (empaque ?? 0) + servicioCorte, cantidad: itemsMano },
+    { cuenta: 'insumos', titulo: 'Insumos', monto: subtotal('insumos'), cantidad: cuantas('insumos') },
+    { cuenta: 'avios', titulo: 'Avíos', monto: subtotal('avios'), cantidad: cuantas('avios') },
+    { cuenta: 'servicios', titulo: 'Servicios', monto: subtotal('servicios'), cantidad: cuantas('servicios') },
+    ...(cuantas('logistica') > 0
+      ? [{ cuenta: 'logistica' as const, titulo: 'Logística', monto: subtotal('logistica'), cantidad: cuantas('logistica') }]
+      : []),
+    { cuenta: 'indirectos', titulo: 'Costos indirectos', monto: calculo.costoFijo, cantidad: itemsFijos },
   ];
 
   return (
-    <div className="p-8">
+    <div className="p-8" data-pdf-nombre={`Ficha de costo ${[codigo, nombre].filter((x) => x.trim()).join(' ') || 'nueva'}`}>
       <div className="text-xs text-gray-500">
         <Link to="/costos" className="hover:underline">
           Costos
@@ -510,7 +517,9 @@ function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumo
         />
       </div>
 
-      <div className="mt-5 overflow-x-auto rounded-xl border border-gray-300 bg-white shadow-sm">
+      {/* en papel la tabla (mín. 980 px) no entra en oficio vertical (≈ 737 px):
+          se achica al 75 % solo al imprimir, en cualquier tamaño de hoja */}
+      <div className="mt-5 overflow-x-auto rounded-xl border border-gray-300 bg-white shadow-sm print:overflow-visible print:[zoom:0.75]">
         <table className="w-full min-w-[980px] text-sm">
           <colgroup>
             <col className="w-48" />
@@ -531,9 +540,11 @@ function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumo
           />
 
           {/* mano de obra: del modelo (CT) o a mano, servicio de corte y empaque */}
-          <tbody>
+          <tbody className={`border-l-4 ${COLOR_CUENTA.mano.franja}`}>
             <EncabezadoSeccion
               titulo="Mano de obra"
+              color={COLOR_CUENTA.mano}
+              cantidad={itemsMano}
               columnas={[vinculado ? 'Del modelo vinculado' : 'Escrita a mano', '', '', '']}
               subtotal={(manoDeObra ?? 0) + (empaque ?? 0) + servicioCorte}
             />
@@ -775,6 +786,13 @@ function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumo
   );
 }
 
+interface ResumenCuenta {
+  cuenta: CuentaFicha;
+  titulo: string;
+  monto: number;
+  cantidad: number;
+}
+
 /** Resumen arriba a la derecha: cada sección, el costo y el precio. */
 function ResumenCosto({
   resumen,
@@ -787,7 +805,7 @@ function ResumenCosto({
   tasa,
   aviso,
 }: {
-  resumen: { titulo: string; monto: number }[];
+  resumen: ResumenCuenta[];
   total: number;
   venta: number;
   margen: number;
@@ -800,8 +818,12 @@ function ResumenCosto({
   return (
     <div className="min-w-72 rounded-xl border border-gray-300 bg-white p-4 text-sm shadow-sm">
       {resumen.map((r) => (
-        <div key={r.titulo} className="flex justify-between gap-6">
-          <span className="text-gray-500">{r.titulo}</span>
+        <div key={r.titulo} className="flex items-center justify-between gap-6">
+          <span className="flex items-center gap-2 text-gray-600">
+            <span className={`inline-block h-2.5 w-2.5 rounded-full ${COLOR_CUENTA[r.cuenta].punto}`} />
+            {r.titulo}
+            <span className="text-[11px] text-gray-400">{r.cantidad}</span>
+          </span>
           <span className="mono">{formatBs(r.monto)}</span>
         </div>
       ))}
@@ -831,18 +853,27 @@ function ResumenCosto({
 /** Fila gris de título de sección, con sus columnas y su subtotal. */
 function EncabezadoSeccion({
   titulo,
+  color,
+  cantidad,
   columnas,
   subtotal,
   acciones,
 }: {
   titulo: string;
+  color: ColorCuenta;
+  cantidad: number;
   columnas: [string, string, string, string];
   subtotal: number;
   acciones?: ReactNode;
 }) {
   return (
-    <tr className="border-y border-gray-300 bg-gray-200/70 text-[11px] font-semibold uppercase tracking-wide text-gray-600">
-      <td className="whitespace-nowrap px-4 py-1.5 text-[13px] text-gray-900">{titulo}</td>
+    <tr className={`border-y border-gray-300 ${color.fondo} text-[11px] font-semibold uppercase tracking-wide text-gray-600`}>
+      <td className={`whitespace-nowrap px-4 py-2 text-[13px] ${color.texto}`}>
+        {titulo}
+        <span className="ml-2 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium normal-case tracking-normal text-gray-600">
+          {items(cantidad)}
+        </span>
+      </td>
       <td className="px-2 py-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>{columnas[0]}</span>
@@ -852,7 +883,7 @@ function EncabezadoSeccion({
       <td className="px-2 py-1.5">{columnas[1]}</td>
       <td className="px-2 py-1.5">{columnas[2]}</td>
       <td className="px-2 py-1.5 text-right">{columnas[3]}</td>
-      <td className="mono px-2 py-1.5 text-right text-[13px] text-gray-900">{formatBs(subtotal)}</td>
+      <td className={`mono px-2 py-1.5 text-right text-[13px] ${color.texto}`}>{formatBs(subtotal)}</td>
       <td />
     </tr>
   );
@@ -898,9 +929,11 @@ function SeccionLineas({
 }) {
   const indices = filas.map((_, i) => i).filter((i) => seccionDeFila[i] === sec.id);
   return (
-    <tbody>
+    <tbody className={`border-l-4 ${COLOR_CUENTA[sec.id].franja}`}>
       <EncabezadoSeccion
         titulo={sec.titulo}
+        color={COLOR_CUENTA[sec.id]}
+        cantidad={indices.length}
         columnas={sec.columnas}
         subtotal={subtotal}
         acciones={sec.agregar.map((a) => (
@@ -944,22 +977,39 @@ function CostosIndirectos({ fijos, costoFijo }: { fijos: CostosFijosMesDTO | und
   const grupos = fijos
     ? [...new Set(fijos.presupuestoDetalle.map((d) => d.grupo))].map((g) => ({
         grupo: g,
-        items: fijos.presupuestoDetalle.filter((d) => d.grupo === g),
+        lineas: fijos.presupuestoDetalle.filter((d) => d.grupo === g),
       }))
     : [];
+  const total = grupos.reduce((n, g) => n + g.lineas.length, 0);
   return (
-    <tbody>
-      <EncabezadoSeccion titulo="Costos indirectos" columnas={['Gastos fijos del taller', '', 'Al mes', 'Por prenda']} subtotal={costoFijo} />
-      {grupos.map(({ grupo, items }) => (
+    <tbody className={`border-l-4 ${COLOR_CUENTA.indirectos.franja}`}>
+      <EncabezadoSeccion
+        titulo="Costos indirectos"
+        color={COLOR_CUENTA.indirectos}
+        cantidad={total}
+        columnas={[`${grupos.length} ${grupos.length === 1 ? 'cuenta' : 'cuentas'} · gastos fijos del taller`, '', 'Al mes', 'Por prenda']}
+        subtotal={costoFijo}
+      />
+      {grupos.map(({ grupo, lineas }) => {
+        const c = COLOR_GRUPO_FIJO[grupo];
+        return (
         <Fragment key={grupo}>
-          <tr>
-            <td colSpan={7} className="px-4 pt-2 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-              {grupo === 'prestamos' ? 'Financieros (préstamos)' : ETIQUETA_GRUPO[grupo]}
+          {/* subtítulo de la subcuenta: franja de su color, cuántos ítems y su total del mes */}
+          <tr className={`border-t border-gray-200 ${c.fondo}`}>
+            <td colSpan={3} className={`border-l-4 ${c.franja} px-4 py-1.5`}>
+              <span className={`text-[11px] font-semibold uppercase tracking-wide ${c.texto}`}>
+                {grupo === 'prestamos' ? 'Financieros (préstamos)' : ETIQUETA_GRUPO[grupo]}
+              </span>
+              <span className="ml-2 rounded-full bg-white/80 px-2 py-0.5 text-[10px] text-gray-600">{items(lineas.length)}</span>
             </td>
+            <td className={`mono px-2 py-1.5 text-right text-xs font-semibold ${c.texto}`}>
+              {formatBs(lineas.reduce((n, d) => n + d.mensual, 0))}
+            </td>
+            <td colSpan={3} />
           </tr>
-          {items.map((d) => (
+          {lineas.map((d) => (
             <tr key={d.nombre} className="text-gray-700">
-              <td colSpan={3} className="py-0.5 pr-2 pl-7">
+              <td colSpan={3} className={`border-l-4 ${c.franja} py-0.5 pr-2 pl-7`}>
                 {d.nombre}
               </td>
               <td className="mono px-2 py-0.5 text-right text-gray-500">{formatBs(d.mensual)}</td>
@@ -969,7 +1019,8 @@ function CostosIndirectos({ fijos, costoFijo }: { fijos: CostosFijosMesDTO | und
             </tr>
           ))}
         </Fragment>
-      ))}
+        );
+      })}
       <tr>
         <td colSpan={7} className="px-4 pt-1 pb-3 text-xs text-gray-500">
           {fijos

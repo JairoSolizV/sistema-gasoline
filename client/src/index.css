@@ -53,6 +53,13 @@ body {
   main {
     overflow: visible !important;
   }
+  /* el gris de fondo de la pantalla no va al papel (ni al PDF) */
+  html,
+  body,
+  body > div,
+  main {
+    background: #fff !important;
+  }
 }
 
 /* Celular (el personal carga desde el teléfono): las páginas usan p-8/px-8,

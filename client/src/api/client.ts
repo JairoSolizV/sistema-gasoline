@@ -30,7 +30,8 @@ export async function api<T>(ruta: string, init?: RequestInit): Promise<T> {
   const cuerpo = await res.json().catch(() => null);
   if (!res.ok) {
     // token vencido/ausente: limpiar y mandar al login
-    if (res.status === 401 && !ruta.startsWith('/auth/')) {
+    // (salvo el login: ahí 401 es "contraseña incorrecta" y se muestra en el formulario)
+    if (res.status === 401 && !ruta.startsWith('/auth/login')) {
       tokenStore.clear();
       if (window.location.pathname !== '/login') window.location.href = '/login';
     }

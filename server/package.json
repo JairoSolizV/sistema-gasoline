@@ -20,6 +20,7 @@
     "@taller/shared": "*",
     "express": "^5.0.0",
     "jsonwebtoken": "^9.0.3",
+    "puppeteer-core": "^25.19.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {

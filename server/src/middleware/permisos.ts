@@ -84,8 +84,13 @@ export function reglaDe(ruta: string): Regla | null {
 
 const esConsulta = (metodo: string) => metodo === 'GET' || metodo === 'HEAD';
 
+/** Pedidos que cualquier usuario con sesión puede hacer (no son datos de una sección). */
+export const esParaTodos = (metodo: string, ruta: string) => metodo === 'POST' && ruta === '/pdf';
+
 export function permitido(usuario: UsuarioActual, metodo: string, ruta: string): boolean {
   if (usuario.esAdmin) return true;
+  // el PDF es la misma hoja que ya está viendo: lo que llega lo armó su pantalla
+  if (esParaTodos(metodo, ruta)) return true;
   const regla = reglaDe(ruta);
   if (!regla) return false;
   return esConsulta(metodo)

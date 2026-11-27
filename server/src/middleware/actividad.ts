@@ -2,13 +2,14 @@
 // con respuesta < 400) queda con quién lo hizo y en qué sección. Las consultas no.
 import type { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { seccionDeCambio } from './permisos.js';
+import { esParaTodos, seccionDeCambio } from './permisos.js';
 import { usuarioActual } from './auth.js';
 
 const CAMBIOS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function registrarActividad(req: Request, res: Response, next: NextFunction) {
-  if (!CAMBIOS.has(req.method)) return next();
+  // sacar un PDF no cambia nada: no se registra
+  if (!CAMBIOS.has(req.method) || esParaTodos(req.method, req.path)) return next();
   const ruta = req.path; // relativa a /api/v1, sin la consulta
   const metodo = req.method;
   res.on('finish', () => {
