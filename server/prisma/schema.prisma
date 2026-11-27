@@ -694,6 +694,7 @@ model Insumo {
   creadoEn    DateTime        @default(now())
   compras     CompraInsumo[]
   conteos     ConteoInsumo[]
+  recepciones RecepcionInsumo[]
   lineas      LineaCosto[]
 }
 
@@ -1077,4 +1078,48 @@ model FotoFicha {
   mime          String
   datos         Bytes
   actualizadoEn DateTime   @updatedAt
+}
+
+// ── Usuarios con permisos por sección (docs/PLAN_USUARIOS.md) ────────────────
+// El administrador NO está acá: entra con ADMIN_PASSWORD del .env (no se puede
+// quedar afuera). Estos usuarios los crea él, con permisos por sección.
+model Usuario {
+  id            String    @id @default(uuid())
+  nombre        String
+  usuario       String    @unique // minúsculas, sin espacios
+  passwordHash  String // scrypt: "sal:hash" en hex
+  permisos      Json // { seccion: "ver" | "editar" }
+  activo        Boolean   @default(true)
+  creadoEn      DateTime  @default(now())
+  ultimoIngreso DateTime?
+}
+
+// Mercadería que llegó al almacén y todavía no tiene precio: suma al stock y al
+// kárdex; quien compra la completa con el precio y pasa a ser una CompraInsumo.
+model RecepcionInsumo {
+  id            String   @id @default(uuid())
+  insumo        Insumo   @relation(fields: [insumoId], references: [id])
+  insumoId      String
+  fecha         DateTime @db.Date
+  cantidad      Int // milésimas de la unidad del insumo
+  proveedor     String
+  codigoCorte   String?
+  notas         String?
+  registradoPor String // nombre de quien la cargó (queda aunque se borre el usuario)
+  creadoEn      DateTime @default(now())
+
+  @@index([insumoId, fecha])
+}
+
+// Quién guardó qué (solo cambios, no consultas).
+model RegistroActividad {
+  id        String   @id @default(uuid())
+  fecha     DateTime @default(now())
+  usuarioId String? // null = administrador
+  nombre    String
+  metodo    String // POST, PUT, PATCH, DELETE
+  ruta      String // ej. /anticipos/…
+  seccion   String // nombre legible
+
+  @@index([fecha])
 }

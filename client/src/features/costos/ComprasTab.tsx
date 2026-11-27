@@ -8,9 +8,11 @@ import {
   type CajaBs,
   type CompraDTO,
   type OrigenCompra,
+  type RecepcionDTO,
 } from '@taller/shared';
 import { useCompras, useCrearCompra, useEditarCompra, useEliminarCompra, useInsumos } from '../../api/costos';
 import { ErrorApi } from '../../api/client';
+import { useRecepciones } from '../../api/recepciones';
 import { Modal } from '../../components/Modal';
 import { SelectorCaja } from '../../components/SelectorCaja';
 import { TABLA } from '../../components/tabla';
@@ -45,9 +47,47 @@ export function ComprasTab() {
   const [nueva, setNueva] = useState(false);
   const [quitar, setQuitar] = useState<CompraDTO | null>(null);
   const [editar, setEditar] = useState<CompraDTO | null>(null);
+  const { data: recepciones } = useRecepciones();
+  const [completar, setCompletar] = useState<RecepcionDTO | null>(null);
 
   return (
     <>
+      {recepciones && recepciones.length > 0 && (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <div className="text-sm font-semibold text-amber-900">
+            Recibido en el almacén, falta el precio ({recepciones.length})
+          </div>
+          <p className="mt-0.5 text-xs text-amber-800">
+            Ya suma al inventario. Completá el precio para que pase a ser una compra (y a la deuda con el proveedor si
+            fue a crédito).
+          </p>
+          <table className="mt-2 text-sm">
+            <tbody>
+              {recepciones.map((r) => (
+                <tr key={r.id} className="border-t border-amber-200/70">
+                  <td className="py-1.5 pr-4 whitespace-nowrap text-gray-600">{fechaCorta(r.fecha)}</td>
+                  <td className="py-1.5 pr-4 font-medium">{r.insumo.nombre}</td>
+                  <td className="mono py-1.5 pr-4 text-right whitespace-nowrap">
+                    {deMilesimas(r.cantidad)} {r.insumo.unidad}
+                  </td>
+                  <td className="py-1.5 pr-4 text-xs text-gray-600">
+                    {r.proveedor}
+                    {r.codigoCorte ? ` · COD ${r.codigoCorte}` : ''} · recibió {r.registradoPor}
+                  </td>
+                  <td className="py-1.5">
+                    <button
+                      onClick={() => setCompletar(r)}
+                      className="rounded-md bg-acento px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#265dc2]"
+                    >
+                      Completar precio
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="mb-3 flex items-center justify-between gap-3">
         <select
           value={insumoId}
@@ -139,6 +179,7 @@ export function ComprasTab() {
         </table>
       </div>
       {nueva && <ModalCompra insumoInicial={insumoId} onCerrar={() => setNueva(false)} />}
+      {completar && <ModalCompra insumoInicial={completar.insumo.id} recepcion={completar} onCerrar={() => setCompletar(null)} />}
       {editar && <ModalEditarCompra compra={editar} onCerrar={() => setEditar(null)} />}
       {quitar && (
         <Modal onCerrar={() => setQuitar(null)}>
@@ -171,26 +212,34 @@ export function ComprasTab() {
   );
 }
 
-function ModalCompra({ insumoInicial, onCerrar }: { insumoInicial: string; onCerrar: () => void }) {
+function ModalCompra({
+  insumoInicial,
+  recepcion,
+  onCerrar,
+}: {
+  insumoInicial: string;
+  recepcion?: RecepcionDTO; // completar lo recibido en el almacén con su precio
+  onCerrar: () => void;
+}) {
   const { data: insumos } = useInsumos();
   const crear = useCrearCompra();
   const [v, setV] = useState({
     insumoId: insumoInicial,
-    fecha: hoyLocalISO(),
-    tienda: '',
+    fecha: recepcion?.fecha ?? hoyLocalISO(),
+    tienda: recepcion?.proveedor ?? '',
     origen: 'tienda' as OrigenCompra,
     ciudad: '',
     presentacion: '',
-    cantidad: '',
+    cantidad: recepcion ? deMilesimas(recepcion.cantidad) : '',
     moneda: 'BOB' as 'BOB' | 'USD',
     precioBs: '',
     montoUsd: '',
     tasa: '',
-    codigoCorte: '',
+    codigoCorte: recepcion?.codigoCorte ?? '',
     condicion: 'contado' as 'contado' | 'credito',
     caja: 'efectivo' as CajaBs,
     vence: '',
-    notas: '',
+    notas: recepcion?.notas ?? '',
   });
   const [error, setError] = useState<string | null>(null);
   const cambiar = (k: keyof typeof v, valor: string) => setV((x) => ({ ...x, [k]: valor }));
@@ -231,17 +280,29 @@ function ModalCompra({ insumoInicial, onCerrar }: { insumoInicial: string; onCer
       caja: v.caja,
       ...(v.condicion === 'credito' ? { vence: v.vence || masDias(v.fecha, 30) } : {}),
       notas: v.notas,
+      ...(recepcion ? { recepcionId: recepcion.id } : {}),
     });
     onCerrar();
   };
 
   return (
     <Modal onCerrar={onCerrar} ancho="max-w-lg">
-      <h2 className="text-lg font-semibold">Registrar compra</h2>
+      <h2 className="text-lg font-semibold">{recepcion ? 'Completar el precio de lo recibido' : 'Registrar compra'}</h2>
+      {recepcion && (
+        <p className="mt-1 text-xs text-gray-500">
+          Recibió {recepcion.registradoPor}. Corregí la cantidad si no coincide con la factura; al guardar pasa a ser una
+          compra y deja de figurar como recibido sin precio.
+        </p>
+      )}
       <div className="mt-4 grid grid-cols-2 gap-3">
         <div className="col-span-2">
           <label className="mb-1 block text-sm font-medium">Insumo</label>
-          <select value={v.insumoId} onChange={(e) => cambiar('insumoId', e.target.value)} className={claseInput}>
+          <select
+            value={v.insumoId}
+            onChange={(e) => cambiar('insumoId', e.target.value)}
+            disabled={!!recepcion}
+            className={`${claseInput} disabled:bg-gray-50`}
+          >
             <option value="">Elegir insumo…</option>
             {insumos
               ?.filter((i) => i.activo)

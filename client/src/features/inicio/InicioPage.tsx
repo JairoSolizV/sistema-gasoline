@@ -2,15 +2,53 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ETIQUETA_CUENTA,
   formatBs,
+  SECCIONES,
   type DashboardCorteDTO,
   type DashboardCuentaDTO,
 } from '@taller/shared';
 import { useDashboard } from '../../api/dashboard';
+import { puede, useSesion } from '../../api/auth';
 import { HojaOficio } from '../../components/HojaOficio';
 import { MESES } from '../../lib/meses';
 import { BotonImprimir } from '../../components/Imprimir';
 
+/** Inicio: el resumen del taller solo con ese permiso; si no, una bienvenida
+ *  con las secciones que el usuario sí tiene (docs/PLAN_USUARIOS.md). */
 export function InicioPage() {
+  const { data: sesion } = useSesion();
+  if (!sesion) return null;
+  return puede(sesion, 'inicio') ? <PanelInicio /> : <Bienvenida />;
+}
+
+function Bienvenida() {
+  const { data: sesion } = useSesion();
+  const mias = SECCIONES.filter((s) => s.clave !== 'inicio' && sesion && puede(sesion, s.clave));
+  return (
+    <div className="p-8">
+      <h1 className="text-2xl font-semibold">Hola, {sesion?.nombre}</h1>
+      <p className="mt-1 text-sm text-gray-500">Estas son las secciones que podés usar:</p>
+      <div className="mt-5 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+        {mias.map((s) => (
+          <Link
+            key={s.clave}
+            to={s.ruta}
+            className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium shadow-sm hover:border-acento hover:text-acento"
+          >
+            {s.nombre}
+            <span className="ml-2 text-xs font-normal text-gray-400">
+              {sesion?.permisos[s.clave] === 'editar' ? 'mirar y cargar' : 'solo mirar'}
+            </span>
+          </Link>
+        ))}
+        {mias.length === 0 && (
+          <p className="text-sm text-gray-500">Todavía no tenés secciones asignadas. Pedíselas al administrador.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PanelInicio() {
   const { data, isLoading, error } = useDashboard();
   const navigate = useNavigate();
   const hoy = new Date();

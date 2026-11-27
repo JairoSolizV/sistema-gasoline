@@ -1,6 +1,7 @@
 import express from 'express';
 import { errorHandler, noEncontrado } from './middleware/errors.js';
-import { requireAuth } from './middleware/auth.js';
+import { autorizar, requireAuth } from './middleware/auth.js';
+import { registrarActividad } from './middleware/actividad.js';
 import { authRouter } from './modules/auth/routes.js';
 import { operariosRouter } from './modules/operarios/routes.js';
 import { modelosRouter } from './modules/modelos/routes.js';
@@ -19,6 +20,8 @@ import { cajaRouter } from './modules/caja/routes.js';
 import { reportesRouter } from './modules/reportes/routes.js';
 import { surtidoRouter } from './modules/surtido/routes.js';
 import { requerimientoRouter } from './modules/requerimiento/routes.js';
+import { usuariosRouter } from './modules/usuarios/routes.js';
+import { recepcionesRouter } from './modules/recepciones/routes.js';
 
 // authObligatoria: el server real (server.ts) lo activa; los tests de módulos
 // llaman crearApp() sin auth (la prueban aparte en auth.test.ts con tokens).
@@ -32,8 +35,9 @@ export function crearApp({ authObligatoria = false } = {}) {
   });
   app.use('/api/v1/auth', authRouter);
 
-  // A partir de acá, todo /api/v1 requiere token cuando la auth está activa.
-  if (authObligatoria) app.use('/api/v1', requireAuth);
+  // A partir de acá, todo /api/v1 requiere token cuando la auth está activa, y
+  // cada pedido se autoriza según los permisos del usuario (middleware/permisos.ts).
+  if (authObligatoria) app.use('/api/v1', requireAuth, autorizar, registrarActividad);
 
   app.use('/api/v1/operarios', operariosRouter);
   app.use('/api/v1/catalogo', catalogoRouter);
@@ -48,6 +52,8 @@ export function crearApp({ authObligatoria = false } = {}) {
   app.use('/api/v1/dinero', dineroRouter);
   app.use('/api/v1/caja', cajaRouter);
   app.use('/api/v1/reportes', reportesRouter);
+  app.use('/api/v1/usuarios', usuariosRouter);
+  app.use('/api/v1/recepciones', recepcionesRouter);
   app.use('/api/v1', modelosRouter);
   app.use('/api/v1', plantillasRouter);
   app.use('/api/v1', surtidoRouter);

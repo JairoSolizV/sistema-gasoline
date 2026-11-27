@@ -79,8 +79,9 @@ export function consumoDeCorte(c: CorteCosto, f: FichaConDatos): Map<string, Fra
 
 /** Stock de cada insumo: último conteo + compras − consumo de cortes posteriores. */
 export async function stockPorInsumo(): Promise<Map<string, StockDTO>> {
-  const [compras, conteos, cortes, fichas] = await Promise.all([
+  const [compras, recepciones, conteos, cortes, fichas] = await Promise.all([
     costosRepository.movimientosCompra(),
+    costosRepository.movimientosRecepcion(),
     costosRepository.ultimosConteos(),
     costosRepository.cortesParaCosto(),
     costosRepository.listarFichas(),
@@ -97,6 +98,12 @@ export async function stockPorInsumo(): Promise<Map<string, StockDTO>> {
     if (d && dateADia(c.fecha) <= d) continue;
     comprado.set(c.insumoId, (comprado.get(c.insumoId) ?? 0) + c.cantidad);
   }
+  const recibido = new Map<string, number>();
+  for (const r of recepciones) {
+    const d = desde(r.insumoId);
+    if (d && dateADia(r.fecha) <= d) continue;
+    recibido.set(r.insumoId, (recibido.get(r.insumoId) ?? 0) + r.cantidad);
+  }
   const gastado = new Map<string, Fraccion>();
   for (const c of cortes) {
     const f = fichaDeCorte(c, fichas);
@@ -109,36 +116,45 @@ export async function stockPorInsumo(): Promise<Map<string, StockDTO>> {
     }
   }
 
-  const ids = new Set([...comprado.keys(), ...gastado.keys(), ...conteoDe.keys()]);
+  const ids = new Set([...comprado.keys(), ...recibido.keys(), ...gastado.keys(), ...conteoDe.keys()]);
   const resultado = new Map<string, StockDTO>();
   for (const id of ids) {
     const conteo = conteoDe.get(id);
     const compras = comprado.get(id) ?? 0;
+    const recepciones = recibido.get(id) ?? 0;
     const consumo = redondear(gastado.get(id) ?? { num: 0n, den: 1n });
     resultado.set(id, {
       conteo: conteo ? { id: conteo.id, fecha: dateADia(conteo.fecha), cantidad: conteo.cantidad } : null,
       compras,
+      recepciones,
       consumo,
-      stock: (conteo?.cantidad ?? 0) + compras - consumo,
+      stock: (conteo?.cantidad ?? 0) + compras + recepciones - consumo,
     });
   }
   return resultado;
 }
 
-export const STOCK_VACIO: StockDTO = { conteo: null, compras: 0, consumo: 0, stock: 0 };
+export const STOCK_VACIO: StockDTO = { conteo: null, compras: 0, recepciones: 0, consumo: 0, stock: 0 };
 
 /** Kárdex de un insumo: compras (entran), consumo de cada corte (sale, en la
  *  fecha de inicio del corte) y conteos (el saldo pasa a ser lo contado). Un
  *  conteo va después de los movimientos de su mismo día: ya los incluye, igual
  *  que en el stock. */
 export async function kardexInsumo(insumoId: string): Promise<KardexDTO['movimientos']> {
-  const [compras, conteos, cortes, fichas] = await Promise.all([
+  const [compras, recepciones, conteos, cortes, fichas] = await Promise.all([
     costosRepository.comprasDeInsumo(insumoId),
+    costosRepository.recepcionesDeInsumo(insumoId),
     costosRepository.listarConteos(insumoId),
     costosRepository.cortesParaCosto(),
     costosRepository.listarFichas(),
   ]);
-  type Renglon = { fecha: string; orden: number; tipo: 'compra' | 'consumo' | 'conteo'; detalle: string; cantidad: number };
+  type Renglon = {
+    fecha: string;
+    orden: number;
+    tipo: 'compra' | 'recepcion' | 'consumo' | 'conteo';
+    detalle: string;
+    cantidad: number;
+  };
   const renglones: Renglon[] = [
     ...compras.map((c) => ({
       fecha: dateADia(c.fecha),
@@ -146,6 +162,13 @@ export async function kardexInsumo(insumoId: string): Promise<KardexDTO['movimie
       tipo: 'compra' as const,
       detalle: `${c.tienda}${c.codigoCorte ? ` · para el COD ${c.codigoCorte}` : ''}`,
       cantidad: c.cantidad,
+    })),
+    ...recepciones.map((r) => ({
+      fecha: dateADia(r.fecha),
+      orden: 0,
+      tipo: 'recepcion' as const,
+      detalle: `${r.proveedor} · recibido por ${r.registradoPor}, sin precio todavía${r.codigoCorte ? ` · para el COD ${r.codigoCorte}` : ''}`,
+      cantidad: r.cantidad,
     })),
     ...conteos.map((c) => ({
       fecha: dateADia(c.fecha),
@@ -176,12 +199,13 @@ export async function kardexInsumo(insumoId: string): Promise<KardexDTO['movimie
       saldo = r.cantidad;
       return { fecha: r.fecha, tipo: r.tipo, detalle: r.detalle, entrada: null, salida: null, saldo, diferencia };
     }
-    saldo += r.tipo === 'compra' ? r.cantidad : -r.cantidad;
+    const entra = r.tipo === 'compra' || r.tipo === 'recepcion';
+    saldo += entra ? r.cantidad : -r.cantidad;
     return {
       fecha: r.fecha,
       tipo: r.tipo,
       detalle: r.detalle,
-      entrada: r.tipo === 'compra' ? r.cantidad : null,
+      entrada: entra ? r.cantidad : null,
       salida: r.tipo === 'consumo' ? r.cantidad : null,
       saldo,
       diferencia: null,

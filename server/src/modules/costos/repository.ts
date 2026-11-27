@@ -11,7 +11,7 @@ const ultimaCompra = {
 
 const incluirInsumo = {
   compras: ultimaCompra,
-  _count: { select: { compras: true, lineas: true } },
+  _count: { select: { compras: true, lineas: true, recepciones: true } },
 };
 export type InsumoConCompra = Prisma.InsumoGetPayload<{ include: typeof incluirInsumo }>;
 
@@ -109,11 +109,19 @@ export const costosRepository = {
       include: { insumo: { select: { id: true, nombre: true, unidad: true } } },
     });
   },
-  crearCompra(data: Prisma.CompraInsumoUncheckedCreateInput) {
-    return prisma.compraInsumo.create({
+  crearCompra(data: Prisma.CompraInsumoUncheckedCreateInput, recepcionId?: string) {
+    const crear = prisma.compraInsumo.create({
       data,
       include: { insumo: { select: { id: true, nombre: true, unidad: true } } },
     });
+    if (!recepcionId) return crear;
+    // la compra reemplaza a la recepción en una sola transacción: el stock no se cuenta dos veces
+    return prisma
+      .$transaction([crear, prisma.recepcionInsumo.delete({ where: { id: recepcionId } })])
+      .then(([compra]) => compra);
+  },
+  obtenerRecepcion(id: string) {
+    return prisma.recepcionInsumo.findUnique({ where: { id } });
   },
   obtenerCompra(id: string) {
     return prisma.compraInsumo.findUnique({ where: { id } });
@@ -170,6 +178,16 @@ export const costosRepository = {
   },
   movimientosCompra() {
     return prisma.compraInsumo.findMany({ select: { insumoId: true, fecha: true, cantidad: true } });
+  },
+  /** Recepciones del almacén todavía sin precio (también mueven stock). */
+  movimientosRecepcion() {
+    return prisma.recepcionInsumo.findMany({ select: { insumoId: true, fecha: true, cantidad: true } });
+  },
+  recepcionesDeInsumo(insumoId: string) {
+    return prisma.recepcionInsumo.findMany({
+      where: { insumoId },
+      select: { fecha: true, cantidad: true, proveedor: true, codigoCorte: true, registradoPor: true },
+    });
   },
 
   /** El conteo más reciente de cada insumo. */

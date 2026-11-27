@@ -411,7 +411,7 @@ function ModalConteo({ insumo, onCerrar }: { insumo: InsumoDTO; onCerrar: () => 
 function ModalKardex({ insumo, onCerrar }: { insumo: InsumoDTO; onCerrar: () => void }) {
   const { data, isLoading } = useKardex(insumo.id);
   const cant = (m: number | null) => (m == null ? '' : deMilesimas(m));
-  const tipo = { compra: 'Compra', consumo: 'Corte', conteo: 'Conteo' } as const;
+  const tipo = { compra: 'Compra', recepcion: 'Recibido (sin precio)', consumo: 'Corte', conteo: 'Conteo' } as const;
   return (
     <Modal onCerrar={onCerrar} ancho="max-w-3xl">
       <h2 className="text-lg font-semibold">Historial (kárdex) · {insumo.nombre}</h2>

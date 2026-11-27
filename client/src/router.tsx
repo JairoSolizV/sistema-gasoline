@@ -30,6 +30,8 @@ import { CuentasPorPagarPage } from './features/dinero/CuentasPorPagarPage';
 import { CuentasPorCobrarPage } from './features/dinero/CuentasPorCobrarPage';
 import { CatalogoProductosPage } from './features/costos/CatalogoProductosPage';
 import { PantallaError } from './components/PantallaError';
+import { RecepcionPage } from './features/recepcion/RecepcionPage';
+import { UsuariosPage } from './features/usuarios/UsuariosPage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <PantallaError /> },
@@ -75,6 +77,8 @@ export const router = createBrowserRouter([
           { path: '/cuentas-por-pagar', element: <CuentasPorPagarPage /> },
           { path: '/cuentas-por-cobrar', element: <CuentasPorCobrarPage /> },
           { path: '/configuracion', element: <ConfiguracionPage /> },
+          { path: '/recepcion', element: <RecepcionPage /> },
+          { path: '/usuarios', element: <UsuariosPage /> },
           { path: '*', element: <Navigate to="/" replace /> },
         ],
       },

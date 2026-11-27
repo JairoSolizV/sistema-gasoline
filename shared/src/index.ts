@@ -12,6 +12,7 @@ export * from './surtido.js';
 export * from './requerimiento.js';
 export * from './pasos.js';
 export * from './reportes.js';
+export * from './permisos.js';
 export * from './dtos/operario.js';
 export * from './dtos/modelo.js';
 export * from './dtos/catalogo.js';

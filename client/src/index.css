@@ -54,3 +54,19 @@ body {
     overflow: visible !important;
   }
 }
+
+/* Celular (el personal carga desde el teléfono): las páginas usan p-8/px-8,
+   que en una pantalla de 375 px se come el ancho; ahí bajan a 16 px. */
+@media (max-width: 767px) {
+  main .p-8 {
+    padding: 1rem;
+  }
+  main .px-8 {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  main .mx-8 {
+    margin-left: 1rem;
+    margin-right: 1rem;
+  }
+}

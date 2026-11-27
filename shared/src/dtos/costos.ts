@@ -125,6 +125,7 @@ export interface FichaCostoDetalleDTO extends FichaCostoResumenDTO {
 export interface StockDTO {
   conteo: { id: string; fecha: string; cantidad: number } | null;
   compras: number; // milésimas compradas después del conteo (o todas, sin conteo)
+  recepciones: number; // milésimas recibidas sin precio todavía (recepción del almacén), después del conteo
   consumo: number; // milésimas gastadas por cortes después del conteo
   stock: number; // puede ser negativo si faltan compras o conteos
 }
@@ -133,7 +134,7 @@ export interface StockDTO {
  *  (sale) o conteo físico (el saldo pasa a ser lo contado). Milésimas. */
 export interface MovimientoKardexDTO {
   fecha: string;
-  tipo: 'compra' | 'consumo' | 'conteo';
+  tipo: 'compra' | 'recepcion' | 'consumo' | 'conteo';
   detalle: string;
   entrada: number | null;
   salida: number | null;
@@ -307,4 +308,29 @@ export interface ProductoCatalogoDTO {
 export interface FotoFichaDTO {
   mime: string;
   base64: string;
+}
+
+// ── Recepción de insumos y telas sin precio (docs/PLAN_USUARIOS.md §4) ──
+
+/** Lo que ve quien recibe la mercadería: sin precios, compras ni costos. */
+export interface InsumoRecepcionDTO {
+  id: string;
+  nombre: string;
+  categoria: CategoriaInsumo;
+  unidad: string;
+  color: string | null;
+  stock: number; // milésimas
+}
+
+/** Mercadería que llegó y espera que le pongan precio (al completarla pasa a ser una compra). */
+export interface RecepcionDTO {
+  id: string;
+  insumo: { id: string; nombre: string; unidad: string };
+  fecha: string;
+  cantidad: number; // milésimas
+  proveedor: string;
+  codigoCorte: string | null;
+  notas: string | null;
+  registradoPor: string;
+  creadoEn: string;
 }

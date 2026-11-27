@@ -64,9 +64,23 @@ docker compose up --build
 
 ## Acceso
 
-Un único administrador. La contraseña es `ADMIN_PASSWORD` (de `server/.env` o del compose).
-El login devuelve un JWT que el panel guarda y envía en cada request; todas las rutas
-`/api/v1` (salvo `health` y `auth/login`) exigen ese token.
+- **Administrador:** usuario `admin` (o vacío) y la contraseña `ADMIN_PASSWORD` (de `server/.env`
+  o del compose). Ve y hace todo.
+- **Usuarios con permisos** (`docs/PLAN_USUARIOS.md`): el administrador los crea en
+  **Sistema → Usuarios**, con contraseña propia y, por sección del menú, "ver" o "ver y cargar".
+  Lo que no tienen no aparece en el menú y el servidor lo rechaza (403). Liquidar el mes, la
+  configuración y los usuarios son solo del administrador. Dar de baja corta el acceso al instante.
+- El login devuelve un JWT (30 días) que el panel guarda y envía en cada request; todas las rutas
+  `/api/v1` (salvo `health` y `auth/login`) exigen ese token.
+
+### Entrar desde otra computadora o celular del mismo wifi
+
+1. En la PC del taller, Docker Desktop abierto (el sistema corriendo).
+2. Ver su IP con `ipconfig` (IPv4 del adaptador conectado al router, ej. `192.168.0.4`).
+3. Permitir el puerto 8080 en el firewall de Windows (una sola vez, PowerShell como administrador):
+   `New-NetFirewallRule -DisplayName "Taller Pagos 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Profile Private -Action Allow`
+4. Desde el otro equipo: `http://<esa IP>:8080`. Si el router cambia la IP, se vuelve a mirar con
+   `ipconfig` (o se reserva la IP en el router).
 
 ## Tests
 

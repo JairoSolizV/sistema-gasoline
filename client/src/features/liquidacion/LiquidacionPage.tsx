@@ -10,6 +10,7 @@ import {
   type LiquidacionFilaDTO,
 } from '@taller/shared';
 import { useConsolidado } from '../../api/liquidacion';
+import { useSesion } from '../../api/auth';
 import { MESES } from '../../lib/meses';
 import { TABLA } from '../../components/tabla';
 import { CerrarMesModal } from './CerrarMesModal';
@@ -49,6 +50,7 @@ export function LiquidacionPage() {
   const [mes, setMes] = useState(hoy.getMonth() + 1);
   const { data, isLoading, error } = useConsolidado(anio, mes);
   const [modalCerrar, setModalCerrar] = useState(false);
+  const esAdmin = useSesion().data?.esAdmin ?? false; // liquidar el mes: solo el administrador
 
   // la pestaña elegida vive en la URL (?cuenta=…): el inicio enlaza directo a ella
   const [parametros, setParametros] = useSearchParams();
@@ -74,7 +76,7 @@ export function LiquidacionPage() {
         </div>
         <div className="no-print flex items-center gap-2">
           <BotonImprimir texto="Imprimir" />
-          {data && !data.cerrado && data.cuentas.some((c) => c.filas.length > 0) && (
+          {esAdmin && data && !data.cerrado && data.cuentas.some((c) => c.filas.length > 0) && (
             <button
               onClick={() => setModalCerrar(true)}
               className="rounded-lg bg-ok px-4 py-2 text-sm font-semibold text-white hover:bg-[#0e6238]"

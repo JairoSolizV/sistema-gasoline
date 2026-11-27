@@ -3,12 +3,13 @@ import { useLogin } from '../../api/auth';
 import { ErrorApi } from '../../api/client';
 
 export function LoginPage() {
+  const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
   const login = useLogin();
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await login.mutateAsync(password);
+    await login.mutateAsync({ usuario, password });
     window.location.href = '/';
   };
 
@@ -30,12 +31,23 @@ export function LoginPage() {
           </div>
         </div>
 
-        <label className="mb-1 block text-sm font-medium">Contraseña del administrador</label>
+        <label className="mb-1 block text-sm font-medium">Usuario</label>
+        <input
+          value={usuario}
+          onChange={(e) => setUsuario(e.target.value)}
+          autoFocus
+          autoCapitalize="none"
+          autoComplete="username"
+          placeholder="admin"
+          className="mb-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-acento focus:ring-2 focus:ring-acento/20"
+        />
+        <p className="mb-3 text-[11px] text-gray-500">El administrador puede dejarlo vacío.</p>
+        <label className="mb-1 block text-sm font-medium">Contraseña</label>
         <input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          autoFocus
+          autoComplete="current-password"
           placeholder="••••••••"
           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-acento focus:ring-2 focus:ring-acento/20"
         />

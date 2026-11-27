@@ -66,6 +66,7 @@ export const compraInputSchema = z
     cantidad: entero(1, 'La cantidad comprada debe ser mayor a 0'), // milésimas
     moneda: z.enum(['BOB', 'USD']).default('BOB'),
     precioTotal: centavos.optional(), // BOB
+    recepcionId: z.uuid().optional(), // completa una recepción del almacén: la compra la reemplaza
     montoUsd: centavos.optional(), // USD
     tasaCambio: entero(1, 'Tasa de cambio inválida').optional(), // diezmilésimos
     codigoCorte: texto(20).optional(), // corte para el que se compró (ej. "28-1")
@@ -159,6 +160,17 @@ export const editarCompraSchema = z
 export type InsumoInput = z.infer<typeof insumoInputSchema>;
 export type EditarInsumoInput = z.infer<typeof editarInsumoSchema>;
 export type CompraInput = z.infer<typeof compraInputSchema>;
+
+/** Recepción sin precio: qué llegó, cuánto y de quién (lo completa con precio quien compra). */
+export const recepcionInputSchema = z.object({
+  insumoId: z.uuid('Elegí el insumo o la tela'),
+  fecha: dia,
+  cantidad: entero(1, 'La cantidad recibida debe ser mayor a 0'), // milésimas
+  proveedor: z.string().trim().min(1, 'Indicá de quién llegó (proveedor o tienda)').max(80),
+  codigoCorte: texto(20).optional(),
+  notas: texto(200).optional(),
+});
+export type RecepcionInput = z.infer<typeof recepcionInputSchema>;
 export type EditarCompraInput = z.infer<typeof editarCompraSchema>;
 export type LineaCostoInput = z.infer<typeof lineaCostoInputSchema>;
 export type FichaCostoInput = z.infer<typeof fichaCostoInputSchema>;

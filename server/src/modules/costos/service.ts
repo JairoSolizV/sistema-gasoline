@@ -335,10 +335,10 @@ export const costosService = {
   /** Solo sin compras ni fichas que lo usen; si no, se desactiva. */
   async eliminarInsumo(id: string): Promise<void> {
     const insumo = await insumoOError(id);
-    if (insumo._count.compras > 0 || insumo._count.lineas > 0) {
+    if (insumo._count.compras > 0 || insumo._count.lineas > 0 || insumo._count.recepciones > 0) {
       throw new AppError(
         'EN_USO',
-        `${insumo.nombre} tiene ${insumo._count.compras} compra(s) y se usa en ${insumo._count.lineas} línea(s) de fichas: desactivalo en vez de eliminarlo`,
+        `${insumo.nombre} tiene ${insumo._count.compras} compra(s), ${insumo._count.recepciones} recepción(es) sin precio y se usa en ${insumo._count.lineas} línea(s) de fichas: desactivalo en vez de eliminarlo`,
         409,
       );
     }
@@ -353,6 +353,13 @@ export const costosService = {
   /** En dólares el precio en Bs = monto × tasa oficial del día, redondeado una vez. */
   async crearCompra(input: CompraInput): Promise<CompraDTO> {
     await insumoOError(input.insumoId);
+    if (input.recepcionId) {
+      const recepcion = await costosRepository.obtenerRecepcion(input.recepcionId);
+      if (!recepcion) throw new AppError('NO_ENCONTRADO', 'La recepción ya fue completada o quitada', 404);
+      if (recepcion.insumoId !== input.insumoId) {
+        throw new AppError('VALIDACION', 'La compra debe ser del mismo insumo que la recepción', 400);
+      }
+    }
     const enDolares = input.moneda === 'USD';
     const compra = await costosRepository.crearCompra({
       insumoId: input.insumoId,
@@ -372,7 +379,7 @@ export const costosService = {
       caja: enDolares && input.condicion === 'contado' ? 'dolares' : input.caja,
       vence: input.condicion === 'credito' && input.vence ? diaADate(input.vence) : null,
       notas: input.notas ?? null,
-    });
+    }, input.recepcionId);
     return aCompraDTO(compra);
   },
 

@@ -38,6 +38,7 @@ function useInvalidarCostos() {
       qc.invalidateQueries({ queryKey: ['costos'] }),
       qc.invalidateQueries({ queryKey: ['dinero'] }),
       qc.invalidateQueries({ queryKey: ['caja'] }),
+      qc.invalidateQueries({ queryKey: ['recepciones'] }), // completar una recepción la convierte en compra
     ]);
 }
 
