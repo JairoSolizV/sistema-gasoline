@@ -44,7 +44,7 @@ export function RequerimientoInsumos({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-200 px-5 py-3">
         <div>
           <div className="text-sm font-semibold">Requerimiento de insumos</div>
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-gray-500 print:hidden">
             Qué comprar para este corte, en bolsas / rollos / conos completos y descontando lo que hay
             en inventario · no registra compras
           </div>
@@ -79,7 +79,8 @@ export function RequerimientoInsumos({
             <span>{r.prendas} prendas</span>
           </div>
 
-          <div className="flex flex-wrap items-end gap-3">
+          {/* en papel no van los selectores: el hilo elegido ya sale en la tabla */}
+          <div className="flex flex-wrap items-end gap-3 print:hidden">
             {r.hilos.map((h) => (
               <label key={h.titulo} className="text-xs">
                 <span className="mb-1 block font-medium text-gray-600">Hilo {h.titulo}</span>
@@ -110,7 +111,7 @@ export function RequerimientoInsumos({
               ))}
             </ul>
           )}
-          <p className="text-[11px] text-gray-400">
+          <p className="text-[11px] text-gray-400 print:hidden">
             "Hay" sale del stock de Costos → Insumos (último conteo + compras − consumo). Sin conteo
             físico puede estar inflado.
           </p>

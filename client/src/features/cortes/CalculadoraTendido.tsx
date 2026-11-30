@@ -176,7 +176,7 @@ export function CalculadoraTendido({ corte }: { corte: CorteDetalleDTO }) {
 
         {resultado && (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6!">
               <Dato
                 titulo="Tela"
                 valor={m(resultado.totalCm)}
@@ -205,7 +205,7 @@ export function CalculadoraTendido({ corte }: { corte: CorteDetalleDTO }) {
               />
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 print:grid-cols-2!">
               <div>
                 <div className="mb-1 text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
                   Por rollo

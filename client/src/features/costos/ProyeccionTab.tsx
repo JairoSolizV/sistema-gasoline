@@ -3,7 +3,7 @@ import { formatBs, type ProyeccionDTO } from '@taller/shared';
 import { useFichasCosto, useGuardarPlan, useProyeccion } from '../../api/costos';
 import { ErrorApi } from '../../api/client';
 import { MESES } from '../../lib/meses';
-import { deMilesimas } from './formato';
+import { verCantidad } from './formato';
 
 // Proyección del mes (docs/PLAN_COSTOS.md §7b): plan de producción (fichas ×
 // prendas) → material necesario frente al stock, lo que falta comprar y la plata
@@ -190,13 +190,13 @@ function Necesidades({ p }: { p: ProyeccionDTO }) {
             <tr key={n.insumo.id} className="border-b border-gray-200/70 even:bg-slate-100 last:border-0">
               <td className="px-4 py-2 font-medium">{n.insumo.nombre}</td>
               <td className="mono px-3 py-2 text-right text-gray-600">
-                {deMilesimas(n.necesario)} {n.insumo.unidad}
+                {verCantidad(n.necesario)} {n.insumo.unidad}
               </td>
               <td className={`mono px-3 py-2 text-right ${n.stock < 0 ? 'text-error' : 'text-gray-600'}`}>
-                {deMilesimas(n.stock)}
+                {verCantidad(n.stock)}
               </td>
               <td className="mono px-3 py-2 text-right font-semibold">
-                {n.faltante > 0 ? `${deMilesimas(n.faltante)} ${n.insumo.unidad}` : <span className="font-normal text-ok">alcanza</span>}
+                {n.faltante > 0 ? `${verCantidad(n.faltante)} ${n.insumo.unidad}` : <span className="font-normal text-ok">alcanza</span>}
               </td>
               <td className="mono px-4 py-2 text-right">
                 {n.costoFaltante == null ? <span className="text-xs text-amber-700">sin precio</span> : n.costoFaltante > 0 ? `Bs ${formatBs(n.costoFaltante)}` : '—'}

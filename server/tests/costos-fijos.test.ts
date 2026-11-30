@@ -81,12 +81,12 @@ describe('costos fijos del mes', () => {
     expect(d.porPrendaFicha).toBe(1754); // 17.5383…
     // la ficha muestra de qué está hecho: cada gasto (parte del taller) y la cuota
     // (ordenados por grupo y nombre)
-    const propios = d.presupuestoDetalle.filter((x) => x.nombre.startsWith('TEST') || x.nombre.startsWith('Cuota TEST'));
+    const propios = d.presupuestoDetalle.filter((x) => x.nombre.startsWith('TEST'));
     expect(propios).toEqual([
       { nombre: 'TEST FIJO Comida', grupo: 'personal', mensual: 72_000, porPrenda: 48 }, // 60 % × 1200
       { nombre: 'TEST FIJO Sueldo dueños', grupo: 'personal', mensual: 1_402_500, porPrenda: 935 },
       { nombre: 'TEST FIJO CRE', grupo: 'servicios', mensual: 106_250, porPrenda: 71 }, // 70.83
-      { nombre: 'Cuota TEST FIE', grupo: 'prestamos', mensual: 1_050_000, porPrenda: 700 },
+      { nombre: 'TEST FIE', grupo: 'prestamos', mensual: 1_050_000, porPrenda: 700 },
     ]);
     expect(d.simulacion).toEqual([
       { prendas: 1500, porPrenda: 1754 },

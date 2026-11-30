@@ -6,7 +6,7 @@ import { ErrorApi } from '../../api/client';
 import { Modal } from '../../components/Modal';
 import { TABLA } from '../../components/tabla';
 import { hoyLocalISO } from '../../lib/fechas';
-import { aMilesimas, deMilesimas, ETIQUETA_CATEGORIA, fechaCorta, PATRON_DECIMAL } from '../costos/formato';
+import { aMilesimas, ETIQUETA_CATEGORIA, fechaCorta, PATRON_DECIMAL, verCantidad } from '../costos/formato';
 
 const claseInput =
   'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-acento';
@@ -84,7 +84,7 @@ export function RecepcionPage() {
               </select>
               {insumo && (
                 <p className="mt-1 text-xs text-gray-500">
-                  Hay {deMilesimas(insumo.stock)} {insumo.unidad} según el sistema. Si no está en la lista, avisale al
+                  Hay {verCantidad(insumo.stock)} {insumo.unidad} según el sistema. Si no está en la lista, avisale al
                   administrador para que lo cree.
                 </p>
               )}
@@ -175,7 +175,7 @@ export function RecepcionPage() {
                   {r.notas && <div className="text-xs font-normal text-gray-500">{r.notas}</div>}
                 </td>
                 <td className="mono px-3 py-2 text-right whitespace-nowrap">
-                  {deMilesimas(r.cantidad)} {r.insumo.unidad}
+                  {verCantidad(r.cantidad)} {r.insumo.unidad}
                 </td>
                 <td className="px-3 py-2 text-xs text-gray-600">{r.proveedor}</td>
                 <td className="mono px-3 py-2 whitespace-nowrap">{r.codigoCorte ? `COD ${r.codigoCorte}` : '—'}</td>
@@ -210,7 +210,7 @@ function ModalQuitar({ recepcion, onCerrar }: { recepcion: RecepcionDTO; onCerra
     <Modal onCerrar={onCerrar}>
       <h2 className="text-lg font-semibold">Quitar recepción</h2>
       <p className="mt-2 text-sm text-gray-600">
-        Se quita lo recibido de {recepcion.insumo.nombre} ({deMilesimas(recepcion.cantidad)} {recepcion.insumo.unidad}) del{' '}
+        Se quita lo recibido de {recepcion.insumo.nombre} ({verCantidad(recepcion.cantidad)} {recepcion.insumo.unidad}) del{' '}
         {fechaCorta(recepcion.fecha)}. Deja de sumar al inventario. Usalo solo si se cargó por error.
       </p>
       {eliminar.error != null && (

@@ -84,7 +84,7 @@ export function PasosCorte({
           {INFO_PASO[siguiente].icono} Pasó a {INFO_PASO[siguiente].nombre.toLowerCase().replace('en ', '')}
         </button>
       )}
-      {!compacta && <p className="mt-2 text-xs text-gray-500">{INFO_PASO[paso].que}. Solo sirve para saber dónde está: no cambia ningún pago.</p>}
+      {!compacta && <p className="mt-2 text-xs text-gray-500 print:hidden">{INFO_PASO[paso].que}. Solo sirve para saber dónde está: no cambia ningún pago.</p>}
     </div>
   );
 }

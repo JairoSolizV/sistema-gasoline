@@ -27,6 +27,8 @@ import {
   PATRON_BS,
   PATRON_DECIMAL,
   PATRON_TASA,
+  tipoCambio,
+  verCantidad,
 } from './formato';
 
 const claseInput =
@@ -68,7 +70,7 @@ export function ComprasTab() {
                   <td className="py-1.5 pr-4 whitespace-nowrap text-gray-600">{fechaCorta(r.fecha)}</td>
                   <td className="py-1.5 pr-4 font-medium">{r.insumo.nombre}</td>
                   <td className="mono py-1.5 pr-4 text-right whitespace-nowrap">
-                    {deMilesimas(r.cantidad)} {r.insumo.unidad}
+                    {verCantidad(r.cantidad)} {r.insumo.unidad}
                   </td>
                   <td className="py-1.5 pr-4 text-xs text-gray-600">
                     {r.proveedor}
@@ -144,7 +146,7 @@ export function ComprasTab() {
                   </div>
                 </td>
                 <td className="mono px-3 py-2 text-right whitespace-nowrap text-gray-600">
-                  {deMilesimas(c.cantidad)} {c.insumo.unidad}
+                  {verCantidad(c.cantidad)} {c.insumo.unidad}
                 </td>
                 <td className="mono px-3 py-2 text-right whitespace-nowrap">
                   Bs {formatBs(c.precioTotal)}
@@ -153,7 +155,7 @@ export function ComprasTab() {
                   )}
                   {c.moneda === 'USD' && (
                     <div className="text-[11px] text-gray-400">
-                      $us {formatBs(c.montoUsd!)} × {(c.tasaCambio! / 10_000).toLocaleString('es-BO')}
+                      $us {formatBs(c.montoUsd!)} × {tipoCambio(c.tasaCambio!)}
                     </div>
                   )}
                 </td>

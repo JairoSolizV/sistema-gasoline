@@ -475,7 +475,7 @@ export function ServicioCorte({ corte }: { corte: CorteDetalleDTO }) {
         </div>
       </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 print:grid-cols-5!">
         {PROCESOS_CORTE.map((proceso) => (
           <TarjetaProceso
             key={proceso}

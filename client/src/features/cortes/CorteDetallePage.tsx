@@ -38,6 +38,7 @@ import { PasosCorte } from '../../components/PasosCorte';
 import { EnviosServicio } from './EnviosServicio';
 import { HojaSurtido, SurtidoLavanderia } from './SurtidoLavanderia';
 import { HojaRequerimiento, RequerimientoInsumos } from './RequerimientoInsumos';
+import { OperacionesImpresas } from './OperacionesImpresas';
 import { imprimir, type Tamano } from '../../components/Imprimir';
 import { DuracionEstimada } from './DuracionEstimada';
 import { CalculadoraTendido } from './CalculadoraTendido';
@@ -272,7 +273,10 @@ export function CorteDetallePage() {
     <>
       {hoja === 'surtido' && <HojaSurtido corte={corte} />}
       {hoja === 'requerimiento' && <HojaRequerimiento corte={corte} />}
-    <div className={`p-8 ${hoja ? 'print:hidden' : ''}`}>
+    <div className={`p-8 print:p-0 ${hoja ? 'print:hidden' : ''}`}>
+      {/* en papel, todo hasta el servicio de corte interno va en la 1ª hoja
+          oficio (pedido del dueño); las operaciones empiezan en la 2ª (index.css) */}
+      <div className="corte-primera-hoja">
       <div className="text-xs text-gray-500">
         <Link to="/cortes" className="hover:underline">
           Cortes
@@ -467,8 +471,23 @@ export function CorteDetallePage() {
         <PasosCorte corteId={corte.id} paso={corte.paso} pasoDesde={corte.pasoDesde} />
       </div>
       <ServicioCorte corte={corte} />
+      </div>
       {/* arriba, junto al servicio de corte: cuánto cobra cada uno de la costura */}
-      {corte.estado !== 'borrador' && <TotalPorOperario corte={corte} />}
+      {corte.estado !== 'borrador' && (
+        <div className="print:hidden">
+          <TotalPorOperario corte={corte} />
+        </div>
+      )}
+      {/* en papel: las operaciones en la 2ª hoja y el total por operario arranca
+          la 3ª, con lo demás (historial, surtido, envíos) */}
+      {corte.estado !== 'borrador' && (
+        <>
+          <OperacionesImpresas corte={corte} grupos={grupos} />
+          <div className="hidden print:block">
+            <TotalPorOperario corte={corte} />
+          </div>
+        </>
+      )}
 
       {corte.estado === 'borrador' ? (
         <div className="mt-6 rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
@@ -478,12 +497,13 @@ export function CorteDetallePage() {
       ) : (
         <div className="mt-6 space-y-4">
           {editable && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-gray-500 print:hidden">
               Arrastrá <span className="text-gray-400">⠿</span> para reordenar dentro de un grupo.
               Editar, agregar o quitar operaciones aquí cambia <strong>solo este corte</strong>: el
               modelo no se toca y cada cambio queda en el historial.
             </p>
           )}
+          <div className="space-y-4 print:hidden">
           {grupos.map(([grupo, ops], indiceGrupo) => (
             <GrupoCorte
               key={grupo}
@@ -515,6 +535,7 @@ export function CorteDetallePage() {
               onAgregar={() => setModalOp({ tipo: 'agregar', grupo })}
             />
           ))}
+          </div>
           {editable && (
             <button
               onClick={() => setModalOp({ tipo: 'agregar' })}

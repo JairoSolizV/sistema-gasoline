@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatBs, type CorteDineroDTO } from '@taller/shared';
 import { useDeposito } from '../../api/dinero';
 import { TABLA } from '../../components/tabla';
-import { enDocenas } from './formato';
+import { enDocenas, numero } from './formato';
 
 // Producto terminado (docs/PLAN_TABLERO_DINERO.md): prendas de los cortes
 // cerrados que todavía no se despacharon, agrupadas por modelo. Se venden en
@@ -27,7 +27,7 @@ export function ProductoTerminadoTab() {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-gray-600">
-          {todo.prendas.toLocaleString('es-BO')} prendas ({enDocenas(todo.prendas)}) · invertido{' '}
+          {numero(todo.prendas)} prendas ({enDocenas(todo.prendas)}) · invertido{' '}
           <span className="mono font-semibold">{bs(todo.costo)}</span>
           {todo.venta != null && (
             <>

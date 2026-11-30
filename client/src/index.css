@@ -53,6 +53,149 @@ body {
   main {
     overflow: visible !important;
   }
+  /* Ficha de costo: en una sola hoja oficio. Los campos salen como texto (sin
+     borde ni flecha, del ancho de lo escrito), las filas más juntas y las
+     columnas al ancho de su contenido. */
+  .ficha-impresa input:not([type='checkbox']),
+  .ficha-impresa select,
+  .ficha-impresa textarea {
+    border: 0 !important;
+    padding: 0 1px !important; /* sin el píxel, la "T" de "Tela" sale cortada */
+    background: transparent !important;
+    box-shadow: none !important;
+    appearance: none;
+    field-sizing: content;
+    width: auto !important;
+    min-width: 1ch;
+    resize: none;
+  }
+  .ficha-impresa table,
+  .ficha-impresa table * {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+  /* metros de hilo: una línea chica */
+  .ficha-impresa .metros-hilo,
+  .ficha-impresa .metros-hilo * {
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+  }
+  .ficha-impresa .metros-hilo label {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .ficha-impresa .metros-hilo label > span:first-child {
+    margin-bottom: 0 !important;
+  }
+  /* la columna del ✕ (quitar línea) no va al papel */
+  .ficha-impresa col:last-child {
+    display: none;
+  }
+  .ficha-impresa td:last-child:empty {
+    display: none;
+  }
+  .ficha-impresa col {
+    width: auto !important;
+  }
+  .ficha-impresa td {
+    padding: 1px 4px !important;
+    white-space: nowrap;
+  }
+  /* los títulos de columna de cada sección sí pueden partirse en dos líneas */
+  .ficha-impresa tbody tr:first-child td {
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    white-space: normal;
+  }
+  .ficha-impresa tbody tr:first-child td:first-child {
+    white-space: nowrap;
+  }
+  .ficha-impresa td:first-child {
+    padding-left: 8px !important;
+  }
+  /* los textos que ocupan varias columnas (ej. "Corte interno: …") se parten
+     en vez de ensanchar la tabla */
+  .ficha-impresa td[colspan] {
+    white-space: normal;
+  }
+
+  /* Detalle del corte: la 1ª hoja oficio lleva todo hasta el servicio de corte
+     interno (encabezado, tallas, tendido, rollos, requerimiento de insumos,
+     dónde está el corte y servicio); las operaciones arrancan en la 2ª. Se
+     achica un poco (zoom) y se juntan los márgenes. */
+  .corte-primera-hoja {
+    zoom: 0.75;
+    break-after: page;
+  }
+  .corte-primera-hoja .mt-6 {
+    margin-top: 10px !important;
+  }
+  .corte-primera-hoja .mt-4 {
+    margin-top: 8px !important;
+  }
+  .corte-primera-hoja .shadow-sm {
+    box-shadow: none !important;
+  }
+  .corte-primera-hoja .p-5,
+  .corte-primera-hoja .p-4 {
+    padding: 10px 14px !important;
+  }
+  .corte-primera-hoja .py-4 {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  .corte-primera-hoja .space-y-4 > :not(:last-child) {
+    margin-block-end: 8px !important;
+  }
+  .corte-primera-hoja table td,
+  .corte-primera-hoja table th {
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
+    font-size: 12px !important;
+    line-height: 1.3 !important;
+  }
+  /* los números no se parten en dos líneas ("1 × 1000", "Bs 1 939.50") */
+  .corte-primera-hoja .mono {
+    white-space: nowrap;
+  }
+  /* dónde está el corte: dibujos más chicos */
+  .corte-primera-hoja .min-w-16 {
+    font-size: 18px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  /* 2ª hoja del corte: todas las operaciones (OperacionesImpresas), una línea
+     por operación; lo demás sigue en la 3ª */
+  .operaciones-impresas {
+    break-after: page;
+    zoom: 0.88;
+  }
+  .operaciones-impresas .mono,
+  .operaciones-impresas td:nth-child(2),
+  .operaciones-impresas td:nth-child(6) {
+    white-space: nowrap;
+  }
+  .operaciones-impresas table {
+    border-collapse: collapse;
+  }
+  .operaciones-impresas th,
+  .operaciones-impresas td {
+    font-size: 11px;
+    line-height: 1.3;
+    padding: 2px 4px;
+  }
+  .operaciones-impresas th {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .operaciones-impresas tbody tr:first-child td {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
   /* el gris de fondo de la pantalla no va al papel (ni al PDF) */
   html,
   body,
@@ -64,7 +207,7 @@ body {
 
 /* Celular (el personal carga desde el teléfono): las páginas usan p-8/px-8,
    que en una pantalla de 375 px se come el ancho; ahí bajan a 16 px. */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   main .p-8 {
     padding: 1rem;
   }

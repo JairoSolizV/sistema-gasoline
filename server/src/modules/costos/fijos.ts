@@ -87,7 +87,8 @@ async function partesPresupuesto(): Promise<
       }),
     ...prestamos
       .filter((p) => p.activo)
-      .map((p) => ({ nombre: `Cuota ${p.banco}`, grupo: 'prestamos' as const, monto: fr(p.cuota) })),
+      // solo el banco: la subcuenta ya dice "Financieros" (pedido del dueño)
+      .map((p) => ({ nombre: p.banco, grupo: 'prestamos' as const, monto: fr(p.cuota) })),
   ];
 }
 

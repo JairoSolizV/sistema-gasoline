@@ -17,7 +17,7 @@ import { SelectorCaja } from '../../components/SelectorCaja';
 import { TABLA } from '../../components/tabla';
 import { hoyLocalISO } from '../../lib/fechas';
 import { MESES } from '../../lib/meses';
-import { aCentesimasPct, fechaCorta, PATRON_BS, PATRON_DECIMAL, pct } from './formato';
+import { aCentesimasPct, fechaCorta, numero, PATRON_BS, PATRON_DECIMAL, pct } from './formato';
 import { BotonImprimir } from '../../components/Imprimir';
 
 // Costos fijos del taller (docs/PLAN_COSTOS.md §7c). Cada gasto cuenta su parte
@@ -26,13 +26,32 @@ import { BotonImprimir } from '../../components/Imprimir';
 // deuda"). Para el precio se reparte entre las prendas de referencia (1500).
 
 export const ETIQUETA_GRUPO: Record<GrupoGastoFijo, string> = {
-  personal: 'Personal (dueños, comida)',
+  personal: 'Alimentación',
   operativos: 'Operativos',
   servicios: 'Servicios básicos',
   maquinas: 'Máquinas',
   impuestos: 'Impuestos',
   otros: 'Otros',
 };
+
+/** Nombre de una subcuenta de los costos indirectos (los préstamos son "Financieros"). */
+export const etiquetaGrupoFijo = (g: GrupoGastoFijo | 'prestamos') => (g === 'prestamos' ? 'Financieros' : ETIQUETA_GRUPO[g]);
+
+export interface SubcuentaFija {
+  grupo: GrupoGastoFijo | 'prestamos';
+  titulo: string;
+  lineas: CostosFijosMesDTO['presupuestoDetalle'];
+  mensual: number; // centavos al mes (suma exacta)
+}
+
+/** Subcuentas de los costos indirectos de la ficha, en el orden del presupuesto. */
+export function subcuentasFijas(fijos: CostosFijosMesDTO | undefined): SubcuentaFija[] {
+  if (!fijos) return [];
+  return [...new Set(fijos.presupuestoDetalle.map((d) => d.grupo))].map((g) => {
+    const lineas = fijos.presupuestoDetalle.filter((d) => d.grupo === g);
+    return { grupo: g, titulo: etiquetaGrupoFijo(g), lineas, mensual: lineas.reduce((n, d) => n + d.mensual, 0) };
+  });
+}
 const claseInput =
   'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-acento';
 const bs = (s: string) => aCentavos(s.trim().replace(',', '.'));
@@ -210,13 +229,13 @@ function HojaFijos({ d }: { d: CostosFijosMesDTO }) {
         <tbody>
           {d.simulacion.map((s) => (
             <tr key={s.prendas}>
-              <td>{s.prendas.toLocaleString('es-BO')}</td>
+              <td>{numero(s.prendas)}</td>
               <td className="num">{formatBs(s.porPrenda)}</td>
               <td className="tenue">{s.prendas === d.prendasReferencia ? 'se suma a las fichas' : ''}</td>
             </tr>
           ))}
           <tr>
-            <td>Producción real del mes: {d.prendasReales.toLocaleString('es-BO')}</td>
+            <td>Producción real del mes: {numero(d.prendasReales)}</td>
             <td className="num">{d.porPrendaReal != null ? formatBs(d.porPrendaReal) : '—'}</td>
             <td className="tenue">cortes cerrados en el mes</td>
           </tr>
@@ -262,7 +281,7 @@ function Resumen({ d }: { d: CostosFijosMesDTO }) {
                 key={s.prendas}
                 className={`rounded-lg border px-3 py-2 text-center ${referencia ? 'border-acento bg-[rgba(47,111,224,0.06)]' : 'border-gray-200'}`}
               >
-                <div className="text-xs text-gray-500">{s.prendas.toLocaleString('es-BO')} prendas/mes</div>
+                <div className="text-xs text-gray-500">{numero(s.prendas)} prendas/mes</div>
                 <div className="mono text-lg font-semibold">Bs {formatBs(s.porPrenda)}</div>
                 {referencia && <div className="text-[10px] font-semibold text-acento">se suma a las fichas</div>}
               </div>

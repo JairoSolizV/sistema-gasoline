@@ -25,7 +25,50 @@ devuelve el archivo. Sale idéntico al papel y el texto queda como texto (se bus
 - Las hojas propias (surtido, requerimiento) no cambiaron: siguen llamando a `imprimir()`, que
   según lo elegido abre la ventana de impresión o genera el PDF.
 
-## 3. Seguridad
+## 3. Hojas que van en una sola página (ficha de costo)
+
+Una página con `data-una-hoja` (hoy, la ficha de costo) sale **siempre en una hoja**:
+
+- En papel la ficha se compacta: los campos salen como texto (sin borde ni flecha), sin las
+  líneas de detalle debajo del insumo ("20/3 · 2930 · rinde 100 prendas/cono…") ni el "ref. del
+  envase", filas más juntas, columnas al ancho de su contenido, metros de hilo en una línea; no
+  salen las secciones vacías, el cierre por talla sin filas ni las notas vacías
+  (`client/src/index.css`, `.ficha-impresa`).
+- Si igual no entra (fichas largas), el servidor la **achica de a 5 %** (como la "Escala" de la
+  ventana de impresión) hasta que entre, como mucho a la mitad (`unaHoja` en `POST /pdf`).
+- **Imprimir** en esas páginas usa ese mismo PDF ajustado (se imprime desde un marco invisible);
+  si el navegador no puede (algunos celulares), imprime la página como siempre.
+- **El resumen de costo** (el cuadro de arriba a la derecha) no sale en la hoja de la ficha: tiene
+  su propio botón *Imprimir resumen · PDF*, solo en **medio oficio vertical** y a tamaño real, con
+  cada cuenta, sus ítems, su monto por prenda y su parte del costo; abajo la docena, la venta y lo
+  que deja por prenda (`client/src/features/costos/HojaResumenCosto.tsx`).
+- **Directos e indirectos** van separados por un recuadro en negrita con su total, en la ficha y en
+  el resumen. Directos = costo por prenda − indirectos (cada parte ya está redondeada; así las dos
+  suman exacto el costo). En el resumen, cada subcuenta de los indirectos (Alimentación,
+  Operativos, Servicios básicos, Máquinas, Impuestos, Financieros) lleva su parte por prenda
+  repartida por el **mayor resto** según su monto del mes, para que sumen exacto el total de
+  indirectos.
+
+## 3b. Detalle del corte: la 1ª hoja
+
+Al imprimir (o bajar en PDF) un corte en oficio vertical, la **primera hoja** lleva todo lo de
+arriba: encabezado y costos, tallas, tendido, duración, rollos y hojas, **requerimiento de
+insumos**, **¿dónde está este corte?** y **servicio de corte interno**. Las operaciones (total por
+operario, grupos) arrancan en la segunda hoja. En papel esa parte va al 75 %, en grillas a lo
+ancho, sin los selectores de hilo (el elegido ya sale en la tabla) ni los textos de ayuda
+(`.corte-primera-hoja` en `client/src/index.css`). Probado con los cortes 23, 28, 30, 31 y 32.
+
+- **2ª hoja: las operaciones.** Todos los grupos (traseros, delanteros, ensamble, cerrado, acabado,
+  presilla…) en una tabla hecha para el papel, una línea por operación: N, máquina, operación, CT,
+  operarios con sus piezas (y "maestro +0.10" si corresponde), estado ("✓" si cuadra, si no
+  "Faltan 20") y total; cada grupo con su color, su estado, Σ CT y su total
+  (`client/src/features/cortes/OperacionesImpresas.tsx`). En pantalla no se ve: ahí siguen los
+  grupos con sus selectores, que no van al papel.
+- **3ª hoja: lo demás.** Total por operario, historial de cambios, surtido para lavandería y
+  servicios externos. Un corte sale en 3 hojas (antes 6 a 8). Probado también con 36 operaciones
+  asignadas, 12 de ellas repartidas entre 3 costureros.
+
+## 4. Seguridad
 
 - Lo puede usar **cualquier usuario con sesión** (es la hoja que ya está viendo); no queda en el
   registro de actividad porque no cambia nada.
@@ -34,9 +77,9 @@ devuelve el archivo. Sale idéntico al papel y el texto queda como texto (se bus
   (fotos del catálogo). Nada sale a internet ni a otra máquina de la red.
 - Tamaño máximo de la página enviada: 20 MB (nginx y Express).
 
-## 4. De paso
+## 5. De paso
 
-- La ficha de costo no entraba en oficio vertical (tabla de 980 px): al imprimir se achica al 75 %.
+- La ficha de costo no entraba en oficio vertical (tabla de 980 px): ver §3.
 - El gris de fondo de la pantalla ya no sale en el papel.
 - Si la sesión vence o el usuario es dado de baja, el panel vuelve al login (antes mostraba "Sin
   permiso").
@@ -45,3 +88,6 @@ devuelve el archivo. Sale idéntico al papel y el texto queda como texto (se bus
 
 - 2026-11-27: implementado. Tests en `server/tests/pdf.test.ts`. La imagen del servidor ahora
   incluye Chromium (más pesada, ~400 MB más).
+- 2026-11-30: ficha de costo en una sola hoja oficio (§3); probado con las 9 fichas cargadas.
+- 2026-11-30: detalle del corte, todo hasta el servicio de corte interno en la 1ª hoja; las
+  operaciones en la 2ª y lo demás en la 3ª (§3b).

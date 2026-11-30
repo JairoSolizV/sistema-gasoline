@@ -15,11 +15,12 @@ import { TABLA } from '../../components/tabla';
 import {
   aMilesimas,
   bsUnitario,
-  deMilesimas,
   ETIQUETA_CATEGORIA,
   fechaCorta,
   PATRON_DECIMAL,
+  numero,
   UNIDAD_SUGERIDA,
+  verCantidad,
 } from './formato';
 
 const claseInput =
@@ -37,9 +38,9 @@ export function detalleInsumo(i: InsumoDTO): string {
     i.marca,
     i.numeroLlave && `llave ${i.numeroLlave}`,
     i.rendimiento && `rinde ${i.rendimiento} prendas/cono`,
-    i.yardasPorCono && `${i.yardasPorCono.toLocaleString('es-BO')} yd`,
+    i.yardasPorCono && `${numero(i.yardasPorCono)} yd`,
     i.unidadesPorEnvase &&
-      `envase de ${i.unidadesPorEnvase}${i.precioEnvase != null ? ` a Bs ${formatBs(i.precioEnvase)}` : ''}`,
+      `envase de ${numero(i.unidadesPorEnvase)}${i.precioEnvase != null ? ` a Bs ${formatBs(i.precioEnvase)}` : ''}`,
     i.porTalla && 'uno por talla',
   ]
     .filter(Boolean)
@@ -156,7 +157,7 @@ export function InsumosTab({ alcance }: { alcance?: AlcanceInsumos }) {
                 </td>
                 <td className="mono px-3 py-2 text-right whitespace-nowrap">
                   <span className={i.stock.stock < 0 ? 'text-error' : ''}>
-                    {deMilesimas(i.stock.stock)} {i.unidad}
+                    {verCantidad(i.stock.stock)} {i.unidad}
                   </span>
                   <div className="text-[11px] font-normal text-gray-400">
                     {i.stock.conteo ? `contado el ${fechaCorta(i.stock.conteo.fecha)}` : 'sin conteo'}
@@ -374,7 +375,7 @@ function ModalConteo({ insumo, onCerrar }: { insumo: InsumoDTO; onCerrar: () => 
     <Modal onCerrar={onCerrar}>
       <h2 className="text-lg font-semibold">Contar {insumo.nombre}</h2>
       <p className="mt-2 text-sm text-gray-600">
-        El sistema calcula hoy <span className="mono font-semibold">{deMilesimas(insumo.stock.stock)} {insumo.unidad}</span>.
+        El sistema calcula hoy <span className="mono font-semibold">{verCantidad(insumo.stock.stock)} {insumo.unidad}</span>.
         Anotá lo que hay de verdad: desde esa fecha el stock suma las compras y resta lo que gasten los
         cortes.
       </p>
@@ -410,7 +411,7 @@ function ModalConteo({ insumo, onCerrar }: { insumo: InsumoDTO; onCerrar: () => 
 /** Historial de entradas y salidas de un insumo, con el saldo después de cada una. */
 function ModalKardex({ insumo, onCerrar }: { insumo: InsumoDTO; onCerrar: () => void }) {
   const { data, isLoading } = useKardex(insumo.id);
-  const cant = (m: number | null) => (m == null ? '' : deMilesimas(m));
+  const cant = (m: number | null) => (m == null ? '' : verCantidad(m));
   const tipo = { compra: 'Compra', recepcion: 'Recibido (sin precio)', consumo: 'Corte', conteo: 'Conteo' } as const;
   return (
     <Modal onCerrar={onCerrar} ancho="max-w-3xl">
@@ -449,13 +450,13 @@ function ModalKardex({ insumo, onCerrar }: { insumo: InsumoDTO; onCerrar: () => 
                   {m.detalle}
                   {m.diferencia != null && m.diferencia !== 0 && (
                     <span className={`ml-1 text-xs ${m.diferencia < 0 ? 'text-error' : 'text-ok'}`}>
-                      ({m.diferencia > 0 ? 'sobró' : 'faltó'} {deMilesimas(Math.abs(m.diferencia))})
+                      ({m.diferencia > 0 ? 'sobró' : 'faltó'} {verCantidad(Math.abs(m.diferencia))})
                     </span>
                   )}
                 </td>
                 <td className="mono px-3 py-1.5 text-right text-ok">{cant(m.entrada)}</td>
                 <td className="mono px-3 py-1.5 text-right text-error">{cant(m.salida)}</td>
-                <td className={`mono px-3 py-1.5 text-right ${m.saldo < 0 ? 'text-error' : ''}`}>{deMilesimas(m.saldo)}</td>
+                <td className={`mono px-3 py-1.5 text-right ${m.saldo < 0 ? 'text-error' : ''}`}>{verCantidad(m.saldo)}</td>
               </tr>
             ))}
             {data?.movimientos.length === 0 && (

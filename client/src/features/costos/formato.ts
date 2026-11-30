@@ -1,4 +1,4 @@
-import type { CategoriaInsumo, LineaCostoDTO, OrigenCompra } from '@taller/shared';
+import { formatBs, type CategoriaInsumo, type LineaCostoDTO, type OrigenCompra } from '@taller/shared';
 
 // Conversión entre lo que se escribe (decimales con punto o coma) y las unidades
 // enteras de la API (shared/costos.ts): milésimas, centavos, diezmilésimos.
@@ -10,17 +10,31 @@ export const PATRON_TASA = /^\d+([.,]\d{1,4})?$/;
 const num = (s: string) => Number(s.trim().replace(',', '.'));
 /** "1.5" → 1500 milésimas */
 export const aMilesimas = (s: string) => Math.round(num(s) * 1000);
-/** 1500 → "1.5" */
+/** 1500 → "1.5" (para precargar un campo: el valor exacto, sin redondear) */
 export const deMilesimas = (n: number) => String(n / 1000);
+
+/** Número para MOSTRAR (pedido del dueño: todo con 2 decimales): enteros tal
+ *  cual y el resto con 2 decimales, punto decimal y miles con espacio, como
+ *  formatBs ("1 000", "0.83", "1 012.50"). Solo es la vista: los cálculos
+ *  siguen exactos por dentro. */
+export function numero(x: number): string {
+  const r = Math.round(x * 100) / 100;
+  const s = Number.isInteger(r) ? String(Math.abs(r)) : Math.abs(r).toFixed(2);
+  const [entera, decimales] = s.split('.');
+  return `${r < 0 ? '-' : ''}${entera.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}${decimales ? `.${decimales}` : ''}`;
+}
+/** Cantidad guardada en milésimas, para mostrar: 833 → "0.83" */
+export const verCantidad = (milesimas: number) => numero(milesimas / 1000);
+/** Tipo de cambio guardado en diezmilésimos, para mostrar: 118 500 → "11.85" */
+export const tipoCambio = (diezmilesimos: number) => numero(diezmilesimos / 10_000);
 /** "6.96" → 69 600 diezmilésimos */
 export const aDiezmilesimos = (s: string) => Math.round(num(s) * 10_000);
 /** "30" (%) → 3000 centésimas de % */
 export const aCentesimasPct = (s: string) => Math.round(num(s) * 100);
 export const pct = (centesimas: number) => `${(centesimas / 100).toLocaleString('es-BO')} %`;
 
-/** Bs con hasta 4 decimales, para precios unitarios (0.3472). */
-export const bsUnitario = (bs: number | null) =>
-  bs == null ? '—' : `Bs ${bs.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+/** Precio unitario en Bs, con 2 decimales (el cálculo usa el exacto). */
+export const bsUnitario = (bs: number | null) => (bs == null ? '—' : `Bs ${formatBs(Math.round(bs * 100))}`);
 
 export const ETIQUETA_CATEGORIA: Record<CategoriaInsumo, string> = {
   tela: 'Tela',

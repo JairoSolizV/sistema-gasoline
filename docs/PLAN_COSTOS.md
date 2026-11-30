@@ -235,3 +235,10 @@ y la proyección suman el costo fijo por prenda. Solo consulta: no toca pagos.
   costo / margen / precio / docena abajo). Insumos sin compras se costean con el precio de su envase
   ("ref. del envase"). `CostosFijosMesDTO.presupuestoDetalle`, `LineaCostoDTO.precioReferencia`,
   `UltimaCompraDTO.montoUsd/tasaCambio` (precio de la tela en $us). Sin migración. 440 tests en verde.
+- **2026-11-30** — Todo Costos se **muestra con 2 decimales** (precios unitarios, consumos, stock,
+  kárdex, proyección, recepción, tipo de cambio, % del resumen), con punto decimal y miles con espacio
+  como los montos (`numero`, `verCantidad`, `tipoCambio` en `client/src/features/costos/formato.ts`).
+  Solo la vista: el cálculo sigue exacto y redondea una vez al final; los campos guardan lo escrito.
+  Subcuentas de indirectos: "Alimentación" (antes Personal) y "Financieros" (antes con préstamos), y el
+  préstamo se nombra solo con el banco. Directos e indirectos separados por un recuadro en la ficha y
+  en el resumen (`docs/PLAN_PDF.md` §3).

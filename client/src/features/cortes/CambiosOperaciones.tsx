@@ -24,7 +24,7 @@ import { columnasOperacion, OperacionFila } from './OperacionFila';
 
 /** Un color por grupo (TRASEROS, DELANTEROS, ENSAMBLE, …) en el orden en que
  *  aparecen, para distinguirlos de un vistazo. Solo visual. */
-const COLORES_GRUPO = [
+export const COLORES_GRUPO = [
   { fuerte: '#2f6fe0', suave: '#eef3fd' }, // azul
   { fuerte: '#2f8a55', suave: '#eef8f1' }, // verde
   { fuerte: '#c27a12', suave: '#fdf5e8' }, // ámbar

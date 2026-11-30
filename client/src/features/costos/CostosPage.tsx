@@ -11,6 +11,7 @@ import { InsumosTab } from './InsumosTab';
 import { ProyeccionTab } from './ProyeccionTab';
 import { ProveedoresTab } from './ProveedoresTab';
 import { ProductoTerminadoTab } from './ProductoTerminadoTab';
+import { tipoCambio } from './formato';
 
 // Páginas del módulo Costos (docs/PLAN_COSTOS.md), repartidas por área del
 // menú: Costos (fichas, costo real, proyección), Compras, Inventario y Costos
@@ -71,7 +72,7 @@ function FichasTab() {
   const { data: fichas, isLoading } = useFichasCosto();
   const { data: config } = useConfiguracion();
   const navigate = useNavigate();
-  const tasa = config ? (config.tasaCambioUsd / 10_000).toFixed(2) : null;
+  const tasa = config ? tipoCambio(config.tasaCambioUsd) : null;
   return (
     <>
       <div className="mb-3 flex items-center justify-between gap-3">

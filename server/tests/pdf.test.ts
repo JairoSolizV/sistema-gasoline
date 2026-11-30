@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import request from 'supertest';
 import { crearApp } from '../src/app.js';
-import { permitidoCargar, prepararHtml } from '../src/modules/pdf/service.js';
+import { contarPaginas, permitidoCargar, prepararHtml } from '../src/modules/pdf/service.js';
 import { prisma } from './helpers/db.js';
 
 const app = crearApp({ authObligatoria: true });
@@ -74,6 +74,24 @@ describe('PDF de una hoja', () => {
     const u = await prisma.usuario.findUniqueOrThrow({ where: { usuario: 'test-pdf' } });
     expect(await prisma.registroActividad.count({ where: { usuarioId: u.id } })).toBe(0);
   }, 60_000);
+
+  test('una hoja: lo que no entra en una página se achica hasta entrar', async () => {
+    // 70 renglones de 22 px ≈ 1540 px: en oficio (≈ 1170 px útiles) son 2 páginas
+    const larga = `<!doctype html><html><head><style>@page { size: 21.5cm 33cm; margin: 1cm; }
+      p { margin: 0; height: 22px; }</style></head><body>${'<p>renglón</p>'.repeat(70)}</body></html>`;
+    const pedir = (unaHoja: boolean) =>
+      request(app)
+        .post('/api/v1/pdf')
+        .set('Authorization', `Bearer ${admin}`)
+        .send({ html: larga, unaHoja })
+        .buffer(true)
+        .parse(binario);
+    const normal = await pedir(false);
+    expect(contarPaginas(normal.body as Buffer)).toBe(2);
+    const achicada = await pedir(true);
+    expect(achicada.status).toBe(200);
+    expect(contarPaginas(achicada.body as Buffer)).toBe(1);
+  }, 90_000);
 
   test('sin html: 400', async () => {
     const res = await request(app).post('/api/v1/pdf').set('Authorization', `Bearer ${admin}`).send({});

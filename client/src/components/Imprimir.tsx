@@ -44,14 +44,19 @@ export function imprimir(clave: Tamano) {
   };
   window.addEventListener('afterprint', limpiar);
 
-  if (destino === 'pdf') {
+  // páginas que tienen que salir en una sola hoja (ficha de costo): el servidor
+  // achica el PDF hasta que entre, y en papel se imprime ese mismo PDF
+  const unaHoja = document.querySelector('[data-una-hoja]') != null;
+  if (destino === 'pdf' || unaHoja) {
     // se copia la página ya armada (con la hoja propia montada, si la hay) y
     // se avisa "terminó la impresión" para que cada pantalla vuelva a lo suyo
     const html = htmlDeLaPagina();
     const archivo = nombreDelArchivo(nombreArchivo);
+    const aPapel = destino === 'papel';
     destino = 'papel';
     window.dispatchEvent(new Event('afterprint'));
-    void bajarPdf(html, archivo);
+    if (aPapel) void imprimirPdf(html, unaHoja);
+    else void bajarPdf(html, archivo, unaHoja);
     return;
   }
   window.print();
@@ -148,20 +153,59 @@ function aviso(texto: string, error = false): () => void {
   return quitar;
 }
 
-async function bajarPdf(html: string, archivo: string) {
+/** Pide el PDF al servidor. */
+async function pedirPdf(html: string, unaHoja: boolean): Promise<Blob> {
+  const token = tokenStore.get();
+  const res = await fetch('/api/v1/pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ html, unaHoja }),
+  });
+  if (!res.ok) {
+    const cuerpo = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new Error(cuerpo?.error?.message ?? `HTTP ${res.status}`);
+  }
+  return res.blob();
+}
+
+let marcoImpresion: HTMLIFrameElement | null = null;
+
+/** Imprime en papel el PDF del servidor (ya achicado a una hoja), desde un
+ *  marco invisible. Si el navegador no puede (ej. algunos celulares), imprime
+ *  la página como siempre. */
+async function imprimirPdf(html: string, unaHoja: boolean) {
+  const quitar = aviso('Preparando la hoja…');
+  try {
+    const url = URL.createObjectURL(await pedirPdf(html, unaHoja));
+    marcoImpresion?.remove();
+    const marco = document.createElement('iframe');
+    marcoImpresion = marco;
+    marco.setAttribute('aria-hidden', 'true');
+    marco.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;';
+    marco.onload = () => {
+      quitar();
+      setTimeout(() => {
+        try {
+          marco.contentWindow?.focus();
+          marco.contentWindow?.print();
+        } catch {
+          window.print();
+        }
+      }, 300);
+    };
+    marco.src = url;
+    document.body.appendChild(marco);
+  } catch (e) {
+    quitar();
+    aviso(`No se pudo preparar la hoja (${e instanceof Error ? e.message : 'error'}): se imprime la página.`, true);
+    window.print();
+  }
+}
+
+async function bajarPdf(html: string, archivo: string, unaHoja: boolean) {
   const quitar = aviso('Generando el PDF…');
   try {
-    const token = tokenStore.get();
-    const res = await fetch('/api/v1/pdf', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ html }),
-    });
-    if (!res.ok) {
-      const cuerpo = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      throw new Error(cuerpo?.error?.message ?? `HTTP ${res.status}`);
-    }
-    const url = URL.createObjectURL(await res.blob());
+    const url = URL.createObjectURL(await pedirPdf(html, unaHoja));
     const a = document.createElement('a');
     a.href = url;
     a.download = archivo;
@@ -180,17 +224,20 @@ async function bajarPdf(html: string, archivo: string) {
  *  opción de bajarlo en PDF. Con `alElegir`, en vez de imprimir la página
  *  entera llama a esa función (ej. para montar una hoja propia antes de
  *  imprimir); esa función termina llamando a imprimir(). `archivo` = nombre del
- *  PDF (sin la fecha); si no, el título de la página. */
+ *  PDF (sin la fecha); si no, el título de la página. `tamanos` = solo esos
+ *  tamaños de hoja (ej. el resumen de costo, solo medio oficio vertical). */
 export function BotonImprimir({
   texto = 'Imprimir',
   className = '',
   alElegir,
   archivo,
+  tamanos,
 }: {
   texto?: string;
   className?: string;
   alElegir?: (clave: Tamano) => void;
   archivo?: string;
+  tamanos?: Tamano[];
 }) {
   const [abierto, setAbierto] = useState(false);
   const [aDonde, setADonde] = useState<Destino>(ultimoDestino);
@@ -241,7 +288,7 @@ export function BotonImprimir({
           <div className="border-b border-gray-100 px-3 py-1.5 text-[11px] text-gray-500">
             {aDonde === 'pdf' ? '¿En qué tamaño de hoja va el PDF?' : '¿En qué hoja?'}
           </div>
-          {TAMANOS.map((t) => (
+          {TAMANOS.filter((t) => !tamanos || tamanos.includes(t.clave)).map((t) => (
             <button
               key={t.clave}
               onClick={() => {

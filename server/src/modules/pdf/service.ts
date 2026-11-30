@@ -52,7 +52,18 @@ export function prepararHtml(html: string): string {
 
 export const permitidoCargar = (url: string) => url.startsWith(BASE) || url.startsWith('data:');
 
-export async function generarPdf(html: string): Promise<Uint8Array> {
+/** Páginas de un PDF de Chromium (cuenta los objetos /Type /Page). */
+export function contarPaginas(pdf: Uint8Array): number {
+  return (Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
+}
+
+/** Escalas que se prueban para que una hoja entre en una sola página: de a 5 %,
+ *  hasta la mitad (más chico ya no se lee). */
+export const ESCALAS_UNA_HOJA = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5];
+
+/** `unaHoja`: si no entra en una página, se achica (como la "Escala" de la
+ *  ventana de impresión) hasta que entre; si ni a la mitad entra, queda así. */
+export async function generarPdf(html: string, { unaHoja = false } = {}): Promise<Uint8Array> {
   const b = await abrir();
   const pagina = await b.newPage();
   try {
@@ -69,7 +80,15 @@ export async function generarPdf(html: string): Promise<Uint8Array> {
     // las letras se piden recién al dibujar: esperar a que no quede nada cargando
     await pagina.waitForNetworkIdle({ idleTime: 250, timeout: 10_000 }).catch(() => undefined);
     // el tamaño de hoja lo pone el @page de la página (el que eligió el usuario)
-    return await pagina.pdf({ printBackground: true, preferCSSPageSize: true, timeout: 60_000 });
+    const imprimir = (scale: number) =>
+      pagina.pdf({ printBackground: true, preferCSSPageSize: true, scale, timeout: 60_000 });
+    let pdf = await imprimir(1);
+    if (!unaHoja) return pdf;
+    for (const escala of ESCALAS_UNA_HOJA.slice(1)) {
+      if (contarPaginas(pdf) <= 1) break;
+      pdf = await imprimir(escala);
+    }
+    return pdf;
   } finally {
     await pagina.close().catch(() => undefined);
   }
