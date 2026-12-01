@@ -175,7 +175,7 @@ Panorama del taller en una sola pantalla:
 - **Pantalla del corte** (Flujo D):
   - Operaciones agrupadas por grupo.
   - Botón **"Asignar grupo completo"** (modo rápido).
-  - **Abrir grupo** → asignar operación por operación, hasta 3 operarios, con **validación de suma exacta** en vivo.
+  - **Abrir grupo** → asignar operación por operación, hasta 4 operarios, con **validación de suma exacta** en vivo.
   - Marca de **maestro externo** (+0.10 editable) por asignación.
   - **Pago por asignación** y **total por operario** en tiempo real.
   - **Cerrar corte** (habilitado solo si todo está `Asignada`) → fija fecha de cierre.

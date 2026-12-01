@@ -60,12 +60,13 @@ ancho, sin los selectores de hilo (el elegido ya sale en la tabla) ni los textos
 
 - **2ª hoja: las operaciones.** Todos los grupos (traseros, delanteros, ensamble, cerrado, acabado,
   presilla…) en una tabla hecha para el papel, una línea por operación: N, máquina, operación, CT,
-  operarios con sus piezas (y "maestro +0.10" si corresponde), estado ("✓" si cuadra, si no
-  "Faltan 20") y total; cada grupo con su color, su estado, Σ CT y su total
-  (`client/src/features/cortes/OperacionesImpresas.tsx`). En pantalla no se ve: ahí siguen los
-  grupos con sus selectores, que no van al papel.
-- **3ª hoja: lo demás.** Total por operario, historial de cambios, surtido para lavandería y
-  servicios externos. Un corte sale en 3 hojas (antes 6 a 8). Probado también con 36 operaciones
+  operarios con sus piezas (y "maestro +0.10" si corresponde), **saldo** (prendas que faltan
+  costurar de esa operación: "✓" si está completa, "sobran 28" si se pasó) y total; cada grupo con
+  su color, su estado, Σ CT y su total (`client/src/features/cortes/OperacionesImpresas.tsx`).
+  Arriba van el **precio por prenda** (Σ CT) y el total del corte, y el **acumulado por operario**
+  (Bs y piezas de cada uno, "se cobra al cerrar el corte" mientras está abierto) con lo que falta
+  asignar. En pantalla no se ve: ahí siguen los grupos con sus selectores, que no van al papel.
+- **3ª hoja: lo demás.** Historial de cambios, surtido para lavandería y servicios externos. Un corte sale en 3 hojas (antes 6 a 8). Probado también con 36 operaciones
   asignadas, 12 de ellas repartidas entre 3 costureros.
 
 ## 4. Seguridad
@@ -91,3 +92,7 @@ ancho, sin los selectores de hilo (el elegido ya sale en la tabla) ni los textos
 - 2026-11-30: ficha de costo en una sola hoja oficio (§3); probado con las 9 fichas cargadas.
 - 2026-11-30: detalle del corte, todo hasta el servicio de corte interno en la 1ª hoja; las
   operaciones en la 2ª y lo demás en la 3ª (§3b).
+- 2026-11-30: pedido del dueño (comparando con sus dos Excel): en la hoja de operaciones el
+  estado pasa a ser **saldo** de prendas por operación (también en pantalla: "Saldo 76",
+  "✓ Completa"), arriba el precio por prenda y el acumulado por operario (antes en la 3ª hoja).
+  Además, una operación se puede repartir entre **hasta 4 operarios** (eran 3; CA-3.5).

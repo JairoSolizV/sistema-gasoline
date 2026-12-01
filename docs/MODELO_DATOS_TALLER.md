@@ -144,7 +144,7 @@ Copia congelada de una `Operacion` dentro de un corte. **Esto es lo que realment
 
 ## 6. Asignacion (quién hace cuántas piezas de una operación)
 
-Reparto de una `CorteOperacion` entre operarios. Máximo **3** por operación.
+Reparto de una `CorteOperacion` entre operarios. Máximo **4** por operación (eran 3 hasta el 2026-11-30).
 
 | Campo | Tipo | Notas |
 |---|---|---|

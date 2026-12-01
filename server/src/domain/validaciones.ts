@@ -22,10 +22,11 @@ export function validarSumaExacta(
   return { estado, asignado, diferencia };
 }
 
-export const MAX_OPERARIOS_POR_OPERACION = 3;
+export const MAX_OPERARIOS_POR_OPERACION = 4;
 
-/** Regla 6.1 / CA-3.5: una operación se parte entre 1 y 3 operarios. */
-export function validarMaximoTres(cantidadAsignaciones: number): boolean {
+/** Regla 6.1 / CA-3.5: una operación se parte entre 1 y 4 operarios (eran 3;
+ *  el dueño lo subió a 4 el 2026-11-30). */
+export function validarMaximoOperarios(cantidadAsignaciones: number): boolean {
   return cantidadAsignaciones <= MAX_OPERARIOS_POR_OPERACION;
 }
 

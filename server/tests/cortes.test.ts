@@ -402,13 +402,27 @@ describe('asignaciones — suma exacta y límites', () => {
     expect(opRes.diferencia).toBe(-28);
   });
 
-  test('CA-3.5: un 4º operario es rechazado', async () => {
+  // el dueño subió el máximo de 3 a 4 operarios por operación (2026-11-30)
+  test('CA-3.5: hasta 4 operarios se aceptan; un 5º es rechazado', async () => {
     const detalle = await crearCorteAbierto();
-    const operarios = await prisma.operario.findMany({ take: 4, where: { activo: true } });
-    const res = await request(app)
-      .put(`/api/v1/cortes/${detalle.id}/operaciones/${detalle.operaciones[0].id}/asignaciones`)
-      .send({ asignaciones: operarios.map((o) => ({ operarioId: o.id, cantidad: 93 })) });
-    expect(res.status).toBe(400);
+    const ruta = `/api/v1/cortes/${detalle.id}/operaciones/${detalle.operaciones[0].id}/asignaciones`;
+    const operarios = await prisma.operario.findMany({
+      take: 5,
+      where: { activo: true, roles: { has: 'costurero' } },
+    });
+    expect(operarios).toHaveLength(5);
+
+    // 372 = 93 × 4
+    const cuatro = await request(app)
+      .put(ruta)
+      .send({ asignaciones: operarios.slice(0, 4).map((o) => ({ operarioId: o.id, cantidad: 93 })) });
+    expect(cuatro.status).toBe(200);
+    expect(cuatro.body.data.operaciones[0].estado).toBe('asignada');
+
+    const cinco = await request(app)
+      .put(ruta)
+      .send({ asignaciones: operarios.map((o) => ({ operarioId: o.id, cantidad: 74 })) });
+    expect(cinco.status).toBe(400);
   });
 
   test('cantidad 0, operario repetido y operario inactivo se rechazan', async () => {

@@ -478,16 +478,9 @@ export function CorteDetallePage() {
           <TotalPorOperario corte={corte} />
         </div>
       )}
-      {/* en papel: las operaciones en la 2ª hoja y el total por operario arranca
-          la 3ª, con lo demás (historial, surtido, envíos) */}
-      {corte.estado !== 'borrador' && (
-        <>
-          <OperacionesImpresas corte={corte} grupos={grupos} />
-          <div className="hidden print:block">
-            <TotalPorOperario corte={corte} />
-          </div>
-        </>
-      )}
+      {/* en papel: las operaciones en la 2ª hoja, con el acumulado por operario
+          arriba; lo demás (historial, surtido, envíos) en la 3ª */}
+      {corte.estado !== 'borrador' && <OperacionesImpresas corte={corte} grupos={grupos} />}
 
       {corte.estado === 'borrador' ? (
         <div className="mt-6 rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
@@ -618,7 +611,13 @@ function TotalPorOperario({ corte }: { corte: CorteDetalleDTO }) {
   return (
     <div className="mt-6 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-5 py-2.5">
-        <span className="text-sm font-semibold">Total por operario</span>
+        <span className="text-sm font-semibold">
+          {corte.estado === 'abierto' ? 'Acumulado por operario' : 'Total por operario'}
+          {/* la costura se gana al cerrar el corte (CA-5.2): que nadie lo crea ya cobrado */}
+          {corte.estado === 'abierto' && (
+            <span className="ml-2 text-xs font-normal text-gray-500">se cobra al cerrar el corte</span>
+          )}
+        </span>
         <span className="text-xs text-gray-500">
           asignado <span className="mono font-semibold">Bs {formatBs(totalAsignado)}</span> de{' '}
           <span className="mono font-semibold">Bs {formatBs(corte.costoTotalCorte)}</span>

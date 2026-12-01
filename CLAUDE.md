@@ -102,7 +102,7 @@ Estas son fuente de errores de pago reales. Trátalas como sagradas:
 6. **Saldo = saldo_entrada + ganado − anticipos, por operario y por cuenta.** Cada anticipo se carga a una cuenta y solo descuenta de ella. Se arrastra semana a semana dentro de la misma cuenta; el negativo también se arrastra (y no se cubre con otra cuenta). Un solo cierre de mes liquida todas las cuentas y deja cada saldo en 0 salvo la excepción `arrastra_saldo`, que es por cuenta. (CA-5.3 a CA-6.3, `docs/PLAN_CUENTAS_SEPARADAS.md`)
 7. **Maestro externo** = tarifa base + diferencial (0.10 por defecto, editable). El diferencial se guarda en la asignación. (CA-4.1 a CA-4.3)
 8. **Privacidad.** La vista/endpoint de un operario devuelve **solo** sus datos; verifica que el payload no filtre a otros. (CA-7.1, CA-7.2)
-9. **Máximo 3 operarios por operación.** (CA-3.5)
+9. **Máximo 4 operarios por operación.** (CA-3.5; eran 3, el dueño lo subió a 4 el 2026-11-30)
 10. **Baja de operario = lógica** (`activo=false`). Borrado físico solo de un operario **ya de baja y sin historial** (sin asignaciones, anticipos, liquidaciones, trabajos del servicio de corte, pagos de moldes, días de asistencia ni modelos donde figure como buscador); con historial se conserva siempre. (CA-8.2)
 
 ---

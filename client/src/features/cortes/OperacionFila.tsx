@@ -13,6 +13,8 @@ import { etiquetaOperacion } from './estados';
 // Diferencial por defecto SOLO para el feedback en vivo; el que vale lo pone el
 // server desde Configuración al guardar (CA-4.1/4.3).
 const DIF_DEFECTO = 10;
+// hasta 4 operarios por operación (eran 3; el dueño lo subió el 2026-11-30)
+const MAX_OPERARIOS = 4;
 
 interface FilaEditor {
   operarioId: string;
@@ -25,7 +27,9 @@ interface FilaEditor {
  *  estado · total (· acciones con el corte abierto). El encabezado del grupo
  *  usa la misma plantilla, así todo queda alineado en columnas. */
 export function columnasOperacion(conAcciones: boolean): string {
-  return `1rem 2rem 6.5rem minmax(0,1fr) 6rem 7.5rem 7rem${conAcciones ? ' 6rem' : ''}`;
+  // N y máquina angostas; la operación nunca baja de 13rem (con la pantalla
+  // angosta la tabla se desliza de costado en vez de aplastarla)
+  return `1rem 1.5rem 5.5rem minmax(13rem,1fr) 5.5rem 7rem 6rem${conAcciones ? ' 5.5rem' : ''}`;
 }
 
 const entero = (s: string) => (/^\d+$/.test(s.trim()) ? parseInt(s, 10) : 0);
@@ -271,7 +275,7 @@ export function OperacionFila({
 
         {editable && (
           <div className="flex items-center gap-3 pt-0.5" style={{ paddingLeft: 'calc(9.5rem + 2.25rem)' }}>
-            {filas.length < 3 && (
+            {filas.length < MAX_OPERARIOS && (
               <button
                 onClick={() => {
                   setFilas((fs) => [...fs, { operarioId: '', cantidad: '', maestro: false, difBs: '' }]);
@@ -279,7 +283,7 @@ export function OperacionFila({
                 }}
                 className="text-[12px] font-medium text-acento hover:underline"
               >
-                + operario {filas.length > 0 ? `(${filas.length}/3)` : ''}
+                + operario {filas.length > 0 ? `(${filas.length}/${MAX_OPERARIOS})` : ''}
               </button>
             )}
             {sucio && (

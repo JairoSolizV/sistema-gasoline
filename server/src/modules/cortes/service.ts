@@ -36,7 +36,8 @@ import { cantidadTotal, sumaCt, tarifaEfectiva, totalAsignacion } from '../../do
 import {
   esReordenValido,
   puedeCerrarCorte,
-  validarMaximoTres,
+  MAX_OPERARIOS_POR_OPERACION,
+  validarMaximoOperarios,
   validarSumaExacta,
 } from '../../domain/validaciones.js';
 import { AppError } from '../../middleware/errors.js';
@@ -476,8 +477,8 @@ export const cortesService = {
     if (!operacion || operacion.corteId !== corteId) {
       throw new AppError('NO_ENCONTRADO', 'Operación del corte no encontrada', 404);
     }
-    if (!validarMaximoTres(input.asignaciones.length)) {
-      throw new AppError('VALIDACION', 'Máximo 3 operarios por operación', 400);
+    if (!validarMaximoOperarios(input.asignaciones.length)) {
+      throw new AppError('VALIDACION', `Máximo ${MAX_OPERARIOS_POR_OPERACION} operarios por operación`, 400);
     }
     const ids = input.asignaciones.map((a) => a.operarioId);
     if (new Set(ids).size !== ids.length) {

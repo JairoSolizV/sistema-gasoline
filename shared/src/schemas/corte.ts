@@ -109,7 +109,7 @@ export const asignacionInputSchema = z.object({
 export const reemplazarAsignacionesSchema = z.object({
   asignaciones: z
     .array(asignacionInputSchema)
-    .max(3, 'Máximo 3 operarios por operación (CA-3.5)'),
+    .max(4, 'Máximo 4 operarios por operación (CA-3.5)'),
 });
 
 export const asignarGrupoSchema = z.object({

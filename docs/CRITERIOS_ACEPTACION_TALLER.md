@@ -52,8 +52,8 @@ Dado un corte de 372, cuando se asigna RUBEN 300 y CLARIS 50 (=350), entonces la
 **CA-3.4 — Suma excedida bloquea.**
 Dado un corte de 372, cuando la suma asignada da 400, entonces **parcial/ inválida** (sobran 28); no se puede cerrar.
 
-**CA-3.5 — Máximo 3 operarios.**
-Cuando se intenta agregar un 4º operario a una misma operación, el sistema lo **impide**.
+**CA-3.5 — Máximo 4 operarios** (eran 3; cambiado por el dueño el 2026-11-30).
+Con 4 operarios en una misma operación se acepta; cuando se intenta agregar un 5º, el sistema lo **impide**.
 
 **CA-3.6 — Asignar grupo completo.**
 Dado el grupo DELANTEROS, cuando se usa "asignar grupo completo" a RUBEN, entonces **todas** las operaciones del grupo quedan asignadas a RUBEN con cantidad = cantidad del corte, en estado **asignada**.

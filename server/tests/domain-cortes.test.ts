@@ -5,7 +5,7 @@ import { cantidadTotal, sumaCt, tarifaEfectiva, totalAsignacion } from '../src/d
 import {
   MAX_OPERARIOS_POR_OPERACION,
   puedeCerrarCorte,
-  validarMaximoTres,
+  validarMaximoOperarios,
   validarSumaExacta,
 } from '../src/domain/validaciones.js';
 
@@ -69,11 +69,11 @@ describe('CA-3.2 a CA-3.4 — validación de suma exacta', () => {
   });
 });
 
-describe('CA-3.5 — máximo 3 operarios por operación', () => {
-  test('3 permitido, 4 no', () => {
-    expect(MAX_OPERARIOS_POR_OPERACION).toBe(3);
-    expect(validarMaximoTres(3)).toBe(true);
-    expect(validarMaximoTres(4)).toBe(false);
+describe('CA-3.5 — máximo 4 operarios por operación', () => {
+  test('4 permitido, 5 no', () => {
+    expect(MAX_OPERARIOS_POR_OPERACION).toBe(4);
+    expect(validarMaximoOperarios(4)).toBe(true);
+    expect(validarMaximoOperarios(5)).toBe(false);
   });
 });
 

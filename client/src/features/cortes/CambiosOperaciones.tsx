@@ -88,7 +88,8 @@ export function GrupoCorte({
       >
         <button
           onClick={onPlegar}
-          className="flex items-center gap-2 text-[15px] font-bold tracking-wide uppercase"
+          // "imprime": el nombre del grupo también sale en el papel
+          className="imprime flex items-center gap-2 text-[15px] font-bold tracking-wide uppercase"
           style={{ color: color.fuerte }}
         >
           <span
@@ -139,7 +140,8 @@ export function GrupoCorte({
         )}
       </div>
       {!plegado && (
-        <div>
+        <div className="overflow-x-auto">
+          <div className="min-w-[46rem]">
           <div
             className="border-b border-gray-100 px-5 py-1.5 text-[10px] font-semibold tracking-wider text-gray-400 uppercase"
             style={{
@@ -153,7 +155,7 @@ export function GrupoCorte({
             <span>Máquina</span>
             <span>Operación · operarios</span>
             <span className="text-right">CT / pzas</span>
-            <span className="text-center">Estado</span>
+            <span className="text-center">Saldo</span>
             <span className="text-right">Total</span>
             {editable && <span />}
           </div>
@@ -185,6 +187,7 @@ export function GrupoCorte({
               </button>
             </div>
           )}
+          </div>
         </div>
       )}
     </div>

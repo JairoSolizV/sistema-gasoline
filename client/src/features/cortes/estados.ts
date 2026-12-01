@@ -9,10 +9,12 @@ export const ESTILO_ESTADO_OP = {
 } as const;
 
 export function etiquetaOperacion(op: { estado: string; asignado: number; diferencia: number }) {
-  if (op.estado === 'asignada') return { texto: `Cuadra · ${op.asignado}`, ...ESTILO_ESTADO_OP.asignada };
-  if (op.estado === 'sin_asignar') return { texto: 'Sin asignar', ...ESTILO_ESTADO_OP.sin_asignar };
+  // el saldo son las prendas que faltan costurar de esa operación (pedido del
+  // dueño, como la columna SALDO de su Excel); saldo 0 = completa
+  if (op.estado === 'asignada') return { texto: '✓ Completa', ...ESTILO_ESTADO_OP.asignada };
+  if (op.estado === 'sin_asignar') return { texto: `Saldo ${op.diferencia}`, ...ESTILO_ESTADO_OP.sin_asignar };
   return {
-    texto: op.diferencia > 0 ? `Faltan ${op.diferencia}` : `Sobran ${-op.diferencia}`,
+    texto: op.diferencia > 0 ? `Saldo ${op.diferencia}` : `Sobran ${-op.diferencia}`,
     ...ESTILO_ESTADO_OP.parcial,
   };
 }

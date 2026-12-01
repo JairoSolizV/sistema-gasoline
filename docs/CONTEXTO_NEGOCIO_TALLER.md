@@ -165,8 +165,8 @@ Columnas:
 
 ## 6. Reglas de negocio — Asignación de trabajo
 
-**Regla 6.1 — División de una operación (hasta 3 operarios).**
-Una operación puede repartirse entre **1 a 3 operarios**. Cada operario recibe una **cantidad** de piezas de esa operación.
+**Regla 6.1 — División de una operación (hasta 4 operarios).**
+Una operación puede repartirse entre **1 a 4 operarios** (eran 3; el dueño lo subió a 4 el 2026-11-30). Cada operario recibe una **cantidad** de piezas de esa operación (piezas enteras).
 
 **Regla 6.2 — Validación de suma exacta (CRÍTICA).**
 La suma de las cantidades asignadas en una operación **debe ser exactamente igual** a la cantidad total del corte. No puede haber piezas **sin asignar** ni **de más**. El sistema debe **validar y bloquear/avisar** si la suma no cuadra.
