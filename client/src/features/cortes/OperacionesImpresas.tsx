@@ -4,24 +4,51 @@ import { ESTILO_ESTADO_OP, etiquetaGrupo } from './estados';
 
 // Operaciones del corte para el PAPEL (pedido del dueño): todos los grupos
 // (traseros, delanteros, ensambles, cerrado, acabado, presilla…) en la 2ª hoja
-// oficio, una línea por operación con quién la hizo y cuántas piezas. Arriba,
-// el precio del modelo y lo que lleva acumulado cada operario; en cada
-// operación, el SALDO de prendas que faltan (como la columna SALDO de su
-// Excel). En pantalla no se ve: ahí están los grupos con sus selectores.
+// oficio, UNA línea por operación aunque la hagan 4 operarios: cada uno en su
+// columna (Operario 1…4) con sus piezas, como las columnas obra/cant de su
+// Excel. Arriba, el precio del modelo y lo que lleva acumulado cada operario;
+// en cada operación, el SALDO de prendas que faltan. En pantalla no se ve: ahí
+// están los grupos con sus selectores.
 
-const operarios = (op: CorteOperacionDTO) =>
-  op.asignaciones
-    .map(
-      (a) =>
-        `${a.operarioNombre} ${a.cantidad}${a.esMaestroExterno ? ` (maestro +${formatBs(a.diferencial)})` : ''}`,
-    )
-    .join(' · ');
+// hasta 4 operarios por operación (CA-3.5)
+const COLUMNAS_OPERARIO = [0, 1, 2, 3];
+
+/** Nombre que entra en la columna: los cortos van enteros; los largos, primer
+ *  nombre + inicial ("CARLOS TECNICO COSTURA" → "CARLOS T.") o solo el
+ *  primer nombre si aun así no entra ("FERNANDO VELASCO" → "FERNANDO"). El nombre
+ *  completo está en el acumulado de arriba. */
+function nombreCorto(nombre: string): string {
+  // con la letra de ~8.5 pt entran ~10 letras junto a las piezas
+  const LETRAS = 10;
+  const palabras = nombre.trim().split(/\s+/);
+  if (nombre.length <= LETRAS || palabras.length < 2) return nombre;
+  const conInicial = `${palabras[0]} ${palabras[1][0]}.`;
+  return conInicial.length <= LETRAS ? conInicial : palabras[0];
+}
+
+/** Un operario en su columna: nombre (cortado con "…" si aun así no entra) y
+ *  piezas; "m" = maestro externo (cobra CT + diferencial). */
+function CeldaOperario({ a }: { a: CorteOperacionDTO['asignaciones'][number] | undefined }) {
+  if (!a) return <td className="border-l border-gray-200" />;
+  return (
+    <td title={a.operarioNombre} className="border-l border-gray-200">
+      <div className="flex items-baseline justify-between gap-1">
+        <span className="min-w-0 truncate">{nombreCorto(a.operarioNombre)}</span>
+        <span className="mono flex-none font-semibold">
+          {a.cantidad}
+          {a.esMaestroExterno && <sup className="text-acento">m</sup>}
+        </span>
+      </div>
+    </td>
+  );
+}
 
 /** Saldo = prendas que faltan costurar de la operación; 0 = completa. */
 function Saldo({ op }: { op: CorteOperacionDTO }) {
   if (op.diferencia === 0) return <span style={{ color: ESTILO_ESTADO_OP.asignada.color }}>✓</span>;
   if (op.diferencia < 0)
-    return <span style={{ color: ESTILO_ESTADO_OP.parcial.color }}>sobran {-op.diferencia}</span>;
+    // columna angosta: "+28" = sobran 28 (va en la leyenda de abajo)
+    return <span style={{ color: ESTILO_ESTADO_OP.parcial.color }}>+{-op.diferencia}</span>;
   const estilo = op.estado === 'sin_asignar' ? ESTILO_ESTADO_OP.sin_asignar : ESTILO_ESTADO_OP.parcial;
   return (
     <span className="mono" style={{ color: estilo.color }}>
@@ -69,7 +96,6 @@ export function OperacionesImpresas({
             <span key={t.operarioId} className="whitespace-nowrap">
               <span className="font-semibold">{t.nombre}</span>{' '}
               <span className="mono">Bs {formatBs(t.total)}</span>
-              <span className="text-gray-500"> · {t.piezas} pzs</span>
             </span>
           ))}
           {corte.totalesPorOperario.length === 0 && (
@@ -83,16 +109,34 @@ export function OperacionesImpresas({
         </div>
       </div>
 
+      {/* anchos fijos (table-layout: fixed): la hoja oficio vertical da ~720 px
+          a tamaño real (letra ~8.5 pt); la operación se lleva lo que sobra y
+          puede partirse en dos renglones */}
       <table className="w-full">
+        <colgroup>
+          <col style={{ width: 18 }} />
+          <col style={{ width: 62 }} />
+          <col />
+          <col style={{ width: 30 }} />
+          {COLUMNAS_OPERARIO.map((k) => (
+            <col key={k} style={{ width: 100 }} />
+          ))}
+          <col style={{ width: 34 }} />
+          <col style={{ width: 50 }} />
+        </colgroup>
         <thead>
           <tr className="border-b border-gray-400 text-left text-gray-600">
-            <th className="w-8">N</th>
-            <th className="w-24">Máquina</th>
+            <th>N</th>
+            <th>Máquina</th>
             <th>Operación</th>
-            <th className="w-14 text-right">CT</th>
-            <th>Operarios · piezas</th>
-            <th className="w-16 text-right">Saldo</th>
-            <th className="w-20 text-right">Total</th>
+            <th className="text-right">CT</th>
+            {COLUMNAS_OPERARIO.map((k) => (
+              <th key={k} className="border-l border-gray-300">
+                Operario {k + 1}
+              </th>
+            ))}
+            <th className="border-l border-gray-300 text-right">Saldo</th>
+            <th className="text-right">Total</th>
           </tr>
         </thead>
         {grupos.map(([grupo, ops], i) => {
@@ -108,8 +152,7 @@ export function OperacionesImpresas({
                   </span>
                 </td>
                 <td className="mono text-right text-gray-600">{formatBs(ops.reduce((a, o) => a + o.ct, 0))}</td>
-                <td />
-                <td />
+                <td colSpan={COLUMNAS_OPERARIO.length + 1} />
                 <td className="mono text-right font-semibold">
                   {formatBs(ops.reduce((a, o) => a + o.totalOperacion, 0))}
                 </td>
@@ -117,7 +160,9 @@ export function OperacionesImpresas({
               {ops.map((op) => (
                 <tr key={op.id} className="border-b border-gray-200 align-top">
                   <td className="mono text-gray-500">{op.n ?? '—'}</td>
-                  <td className="text-gray-600">{op.equipo}</td>
+                  <td className="truncate text-gray-600" title={op.equipo}>
+                    {op.equipo}
+                  </td>
                   <td>
                     <span className="font-medium">{op.proceso}</span>
                     {op.pieza && <span className="text-gray-600"> · {op.pieza}</span>}
@@ -129,8 +174,10 @@ export function OperacionesImpresas({
                     )}
                   </td>
                   <td className="mono text-right">{formatBs(op.ct)}</td>
-                  <td>{operarios(op) || <span className="text-gray-400">—</span>}</td>
-                  <td className="text-right font-semibold">
+                  {COLUMNAS_OPERARIO.map((k) => (
+                    <CeldaOperario key={k} a={op.asignaciones[k]} />
+                  ))}
+                  <td className="border-l border-gray-200 text-right font-semibold">
                     <Saldo op={op} />
                   </td>
                   <td className="mono text-right font-semibold">{formatBs(op.totalOperacion)}</td>
@@ -141,11 +188,20 @@ export function OperacionesImpresas({
         })}
         <tfoot>
           <tr className="border-t-2 border-gray-500 font-semibold">
-            <td colSpan={6} className="text-right">
+            <td colSpan={4 + COLUMNAS_OPERARIO.length} className="text-right">
               Total asignado <span className="font-normal text-gray-600">(de Bs {formatBs(corte.costoTotalCorte)})</span>
             </td>
-            <td className="mono text-right">
+            {/* el total ocupa saldo + total: "Bs 4 239.36" no entra en una sola */}
+            <td colSpan={2} className="mono text-right">
               Bs {formatBs(corte.operaciones.reduce((a, o) => a + o.totalOperacion, 0))}
+            </td>
+          </tr>
+          <tr>
+            <td colSpan={6 + COLUMNAS_OPERARIO.length} className="text-left text-[10px] text-gray-500">
+              Saldo: prendas que faltan · ✓ completa · +N sobran
+              {corte.operaciones.some((o) => o.asignaciones.some((a) => a.esMaestroExterno)) &&
+                ' · m = maestro externo (CT + diferencial)'}
+              {' · nombre completo de cada operario en el acumulado de arriba'}
             </td>
           </tr>
         </tfoot>

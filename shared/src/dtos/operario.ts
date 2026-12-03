@@ -9,14 +9,17 @@ export type RolOperario =
   | 'trazador'
   | 'clasificador'
   | 'ayudante'
+  | 'empacador'
+  | 'tecnico'
   | 'lavanderia'
   | 'bordado'
   | 'serigrafia'
   | 'laser';
 
-/** Quiénes pueden recibir operaciones de costura (y de empaque): costureros y
- *  ayudantes (docs/PLAN_AYUDANTES.md §2.11). */
-export const ROLES_COSTURA: readonly RolOperario[] = ['costurero', 'ayudante'];
+/** Quiénes pueden recibir operaciones de costura (y de empaque): costureros,
+ *  ayudantes (docs/PLAN_AYUDANTES.md §2.11) y empacadores. El técnico de
+ *  máquina no: no cose. */
+export const ROLES_COSTURA: readonly RolOperario[] = ['costurero', 'ayudante', 'empacador'];
 
 /** Roles de los proveedores externos, y solo de ellos (PLAN_CUENTAS_SEPARADAS §5). */
 export const ROLES_PROVEEDOR: readonly RolOperario[] = ['serigrafia', 'laser', 'bordado', 'lavanderia'];
@@ -37,6 +40,8 @@ export const ETIQUETA_ROL: Record<RolOperario, string> = {
   trazador: 'Trazador',
   clasificador: 'Clasificador / codificador',
   ayudante: 'Ayudante',
+  empacador: 'Empacador',
+  tecnico: 'Técnico de máquina',
   lavanderia: 'Lavandería',
   bordado: 'Bordado',
   serigrafia: 'Serigrafía',

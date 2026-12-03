@@ -20,6 +20,7 @@ import { Modal } from '../../components/Modal';
 import { claseIndicador, useArrastrarOrden } from '../../lib/useArrastrarOrden';
 import { OperacionFormModal } from '../modelos/OperacionFormModal';
 import { etiquetaGrupo } from './estados';
+import { OpcionesOperario } from './OpcionesOperario';
 import { columnasOperacion, OperacionFila } from './OperacionFila';
 
 /** Un color por grupo (TRASEROS, DELANTEROS, ENSAMBLE, …) en el orden en que
@@ -131,11 +132,7 @@ export function GrupoCorte({
             className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs outline-none focus:border-acento"
           >
             <option value="">Asignar grupo completo a…</option>
-            {operarios.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.nombre}
-              </option>
-            ))}
+            <OpcionesOperario operarios={operarios} />
           </select>
         )}
       </div>

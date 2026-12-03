@@ -338,6 +338,30 @@ describe('roles: restricción estricta (PLAN_SERVICIO_CORTE §3)', () => {
       .send({ asignaciones: [{ operarioId: alta.body.data.id, cantidad: 372 }] });
     expect(res.status).toBe(200);
   });
+
+  test('el empacador recibe operaciones; el técnico de máquina no (no cose)', async () => {
+    const empacador = await request(app)
+      .post('/api/v1/operarios')
+      .send({ nombre: 'TEST EMPACADOR', ...datosOperario({ roles: ['empacador'] }) });
+    const tecnico = await request(app)
+      .post('/api/v1/operarios')
+      .send({ nombre: 'TEST TECNICO MAQUINA', ...datosOperario({ roles: ['tecnico'] }) });
+    expect(tecnico.status).toBe(201);
+    const detalle = await crearCorteAbierto();
+    const op = detalle.operaciones[0];
+    const url = `/api/v1/cortes/${detalle.id}/operaciones/${op.id}/asignaciones`;
+
+    const conTecnico = await request(app)
+      .put(url)
+      .send({ asignaciones: [{ operarioId: tecnico.body.data.id, cantidad: 372 }] });
+    expect(conTecnico.status).toBe(409);
+    expect(conTecnico.body.error.code).toBe('OPERARIO_SIN_ROL');
+
+    const conEmpacador = await request(app)
+      .put(url)
+      .send({ asignaciones: [{ operarioId: empacador.body.data.id, cantidad: 372 }] });
+    expect(conEmpacador.status).toBe(200);
+  });
 });
 
 describe('asignaciones — suma exacta y límites', () => {

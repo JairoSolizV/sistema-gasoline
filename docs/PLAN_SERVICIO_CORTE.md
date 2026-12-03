@@ -73,6 +73,12 @@ clasificador/codificador.**
 - *Maestro externo* **no es un rol**: sigue siendo el *tipo* que cambia la tarifa de costura.
 - **Migración:** los 36 operarios actuales quedan como **costurero**; el dueño ajusta el resto.
 - Ficha del operario: roles (chips) + tarifa personal de corte y/o clasificación (visible si tiene el rol).
+- **2026-12-02 (pedido del dueño):** dos roles más. **Empacador** recibe las operaciones de empaque
+  (como el costurero y el ayudante, puede recibir cualquier operación del corte). **Técnico de
+  máquina** no cose: no aparece al asignar operaciones y por ahora el sistema no le calcula pago.
+  Al elegir operario para una operación, la lista va **agrupada**: Costureros · Cortan o doblan ·
+  también cosen · Empaque · Ayudantes, por nombre dentro de cada grupo
+  (`client/src/features/cortes/OpcionesOperario.tsx`).
 
 ## 4. Modelo de datos
 

@@ -96,3 +96,18 @@ ancho, sin los selectores de hilo (el elegido ya sale en la tabla) ni los textos
   estado pasa a ser **saldo** de prendas por operación (también en pantalla: "Saldo 76",
   "✓ Completa"), arriba el precio por prenda y el acumulado por operario (antes en la 3ª hoja).
   Además, una operación se puede repartir entre **hasta 4 operarios** (eran 3; CA-3.5).
+- 2026-12-02: para que la hoja de operaciones no se alargue con 4 operarios, cada operario va
+  en **su columna** (Operario 1…4, nombre y piezas), siempre una línea por operación; los nombres
+  largos salen cortos ("CARLOS T.", el completo está en el acumulado de arriba) y "m" marca al
+  maestro externo. Columnas N, máquina y saldo más angostas (anchos fijos; "+28" = sobran 28).
+  Probado con 16 operaciones de 4 operarios: el corte sigue en 3 hojas. En pantalla, al cargar,
+  los operarios van de a dos por renglón cuando entran.
+- 2026-12-02: las columnas de los 4 operarios más anchas (la de máquina y la de operación ceden lo
+  que les sobraba) y separadas por una línea, para que las piezas no se confundan con el operario
+  de al lado. El acumulado por operario (en papel y en pantalla) muestra solo los montos, sin las
+  piezas.
+- 2026-12-03: línea divisoria también entre el operario 4 y el saldo. La hoja de operaciones va a
+  **tamaño real** (sin achicar al 85 %): la letra de la tabla pasa de ~7 a ~8.5 pt (como en Word).
+  Para que entre a lo ancho, la máquina se corta antes ("plana c/…"), la operación larga puede
+  partirse en dos renglones y los nombres salen de hasta 10 letras ("FERNANDO VELASCO" →
+  "FERNANDO"). Probado con el corte 32 (37 operaciones, 16 de ellas con 4 operarios): una hoja.

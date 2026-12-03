@@ -14,6 +14,8 @@ export const ROLES_OPERARIO = [
   'trazador',
   'clasificador',
   'ayudante',
+  'empacador', // operaciones de empaque
+  'tecnico', // técnico de máquina: no cose
   // proveedores externos (docs/PLAN_CUENTAS_SEPARADAS.md §5), en el orden del proceso
   'serigrafia',
   'laser',

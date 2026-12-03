@@ -53,6 +53,8 @@ enum RolOperario {
   trazador
   clasificador // clasificador y codificador de piezas
   ayudante // sueldo semanal + asistencia; también recibe operaciones (docs/PLAN_AYUDANTES.md)
+  empacador // recibe las operaciones de empaque (y de costura)
+  tecnico // técnico de máquina: no cose, no aparece al asignar operaciones
   lavanderia // solo proveedores externos (docs/PLAN_CUENTAS_SEPARADAS.md §5)
   bordado // solo proveedores externos
   serigrafia // solo proveedores externos

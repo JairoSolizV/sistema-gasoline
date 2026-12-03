@@ -9,6 +9,7 @@ import { useReemplazarAsignaciones } from '../../api/cortes';
 import { ErrorApi } from '../../api/client';
 import { MarcaEmpaque } from '../../components/MarcaEmpaque';
 import { etiquetaOperacion } from './estados';
+import { OpcionesOperario } from './OpcionesOperario';
 
 // Diferencial por defecto SOLO para el feedback en vivo; el que vale lo pone el
 // server desde Configuración al guardar (CA-4.1/4.3).
@@ -27,9 +28,10 @@ interface FilaEditor {
  *  estado · total (· acciones con el corte abierto). El encabezado del grupo
  *  usa la misma plantilla, así todo queda alineado en columnas. */
 export function columnasOperacion(conAcciones: boolean): string {
-  // N y máquina angostas; la operación nunca baja de 13rem (con la pantalla
-  // angosta la tabla se desliza de costado en vez de aplastarla)
-  return `1rem 1.5rem 5.5rem minmax(13rem,1fr) 5.5rem 7rem 6rem${conAcciones ? ' 5.5rem' : ''}`;
+  // N, máquina y saldo angostas ("Saldo 576", "✓ Completa"); la operación
+  // nunca baja de 13rem (con la pantalla angosta la tabla se desliza de
+  // costado en vez de aplastarla)
+  return `1rem 1.25rem 5.5rem minmax(13rem,1fr) 5.5rem 5.75rem 6rem${conAcciones ? ' 5.5rem' : ''}`;
 }
 
 const entero = (s: string) => (/^\d+$/.test(s.trim()) ? parseInt(s, 10) : 0);
@@ -187,21 +189,23 @@ export function OperacionFila({
       </div>
 
       <div className="mt-1.5 space-y-1">
-        {filas.map((f, i) =>
-          editable ? (
-            <div key={i} style={grilla}>
-              <div className="flex items-center gap-2" style={{ gridColumn: '4 / -1' }}>
+        {/* al cargar, los operarios van de a dos por renglón si entran (con 4
+            operarios la operación ocupa 2 renglones en vez de 4) */}
+        {editable && filas.length > 0 && (
+          <div style={grilla}>
+            <div
+              className="grid gap-x-4 gap-y-1 [grid-template-columns:repeat(auto-fill,minmax(24rem,1fr))]"
+              style={{ gridColumn: '4 / -1' }}
+            >
+              {filas.map((f, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-1.5">
                 <select
                   value={f.operarioId}
                   onChange={(e) => cambiar(i, { operarioId: e.target.value })}
-                  className="w-44 rounded-md border border-gray-300 bg-white px-2 py-1 text-[13px] outline-none focus:border-acento"
+                  className="w-36 rounded-md border border-gray-300 bg-white px-2 py-1 text-[13px] outline-none focus:border-acento"
                 >
                   <option value="">Operario…</option>
-                  {operarios.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.nombre}
-                    </option>
-                  ))}
+                  <OpcionesOperario operarios={operarios} />
                   {f.operarioId !== '' && !operarios.some((o) => o.id === f.operarioId) && (
                     <option value={f.operarioId}>(operario de baja)</option>
                   )}
@@ -211,7 +215,7 @@ export function OperacionFila({
                   onChange={(e) => cambiar(i, { cantidad: e.target.value.replace(/\D/g, '') })}
                   placeholder="piezas"
                   inputMode="numeric"
-                  className="mono w-20 rounded-md border border-gray-300 px-2 py-1 text-[13px] outline-none focus:border-acento"
+                  className="mono w-16 rounded-md border border-gray-300 px-2 py-1 text-[13px] outline-none focus:border-acento"
                 />
                 <button
                   onClick={() => cambiar(i, { maestro: !f.maestro })}
@@ -232,10 +236,10 @@ export function OperacionFila({
                     placeholder="0.10"
                     title="Diferencial Bs/pieza (vacío = el de configuración)"
                     inputMode="decimal"
-                    className="mono w-16 rounded-md border border-gray-300 px-2 py-1 text-[13px] outline-none focus:border-acento"
+                    className="mono w-14 rounded-md border border-gray-300 px-2 py-1 text-[13px] outline-none focus:border-acento"
                   />
                 )}
-                <span className="mono w-24 text-right text-[13px] text-gray-600">
+                <span className="mono w-[4.5rem] text-right text-[13px] text-gray-600">
                   Bs {formatBs(entero(f.cantidad) * (op.ct + difCentavos(f)))}
                 </span>
                 <button
@@ -249,8 +253,12 @@ export function OperacionFila({
                   ✕
                 </button>
               </div>
+              ))}
             </div>
-          ) : (
+          </div>
+        )}
+        {!editable &&
+          filas.map((f, i) => (
             // operario debajo de la operación, piezas bajo el CT y monto bajo el total
             <div key={i} className="items-center text-[13px] text-gray-600" style={grilla}>
               <span className="flex items-center gap-2" style={{ gridColumn: '4' }}>
@@ -270,11 +278,10 @@ export function OperacionFila({
                 Bs {formatBs(op.asignaciones[i]?.total ?? 0)}
               </span>
             </div>
-          ),
-        )}
+          ))}
 
         {editable && (
-          <div className="flex items-center gap-3 pt-0.5" style={{ paddingLeft: 'calc(9.5rem + 2.25rem)' }}>
+          <div className="flex items-center gap-3 pt-0.5" style={{ paddingLeft: 'calc(7.75rem + 2.25rem)' /* ⠿ + N + máquina + 3 huecos */ }}>
             {filas.length < MAX_OPERARIOS && (
               <button
                 onClick={() => {

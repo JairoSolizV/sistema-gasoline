@@ -643,9 +643,6 @@ function TotalPorOperario({ corte }: { corte: CorteDetalleDTO }) {
                 style={{ width: `${Math.max(4, Math.round((t.total / maxPago) * 100))}%` }}
               />
             </div>
-            <span className="mono w-16 flex-none text-right text-xs text-gray-500">
-              {t.piezas} pzs
-            </span>
             <span className="mono w-24 flex-none text-right font-semibold">
               Bs {formatBs(t.total)}
             </span>
