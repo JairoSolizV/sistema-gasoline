@@ -39,13 +39,14 @@ import {
   MAX_OPERARIOS_POR_OPERACION,
   validarMaximoOperarios,
   validarSumaExacta,
+  validarTallasAsignadas,
 } from '../../domain/validaciones.js';
 import { AppError } from '../../middleware/errors.js';
 import { exigirFechaSinLiquidar, predicadoLiquidado } from '../liquidacion/guards.js';
 import { exigirOperariosHabilitados } from '../operarios/habilitados.js';
 import { tiemposDeOperaciones } from '../catalogo/tiempos.js';
 import { estimarDuracion } from '../../domain/estimado.js';
-import { ROLES_COSTURA } from '@taller/shared';
+import { curvaTallas, ROLES_COSTURA } from '@taller/shared';
 import {
   cortesRepository,
   type CorteConDetalle,
@@ -113,6 +114,7 @@ function aDetalleDTO(
       diferencial: a.diferencial,
       tarifaEfectiva: a.tarifaEfectiva,
       total: a.total,
+      tallas: a.tallas,
     }));
     return {
       id: op.id,
@@ -216,6 +218,15 @@ async function detalle(corteId: string): Promise<CorteDetalleDTO> {
   const corte = await cortesRepository.obtenerDetalle(corteId);
   if (!corte) throw new AppError('NO_ENCONTRADO', 'Corte no encontrado', 404);
   return aDetalleDTO(corte, await predicadoLiquidado());
+}
+
+/** Tallas del corte (en BD son Json) para la curva de tallas. */
+function tallasDelCorte(corte: CorteConDetalle) {
+  return {
+    tallas: corte.tallas as number[],
+    cortePorTalla: corte.cortePorTalla as number[],
+    plusPorTalla: corte.plusPorTalla as number[],
+  };
 }
 
 async function corteAbiertoOError(corteId: string): Promise<CorteConDetalle> {
@@ -472,11 +483,18 @@ export const cortesService = {
     corteOperacionId: string,
     input: ReemplazarAsignacionesInput,
   ): Promise<CorteDetalleDTO> {
-    await corteAbiertoOError(corteId);
+    const corte = await corteAbiertoOError(corteId);
     const operacion = await cortesRepository.obtenerCorteOperacion(corteOperacionId);
     if (!operacion || operacion.corteId !== corteId) {
       throw new AppError('NO_ENCONTRADO', 'Operación del corte no encontrada', 404);
     }
+    // tallas que hizo cada uno (opcionales): del corte, sin repetirse, y la
+    // cantidad = prendas de esas tallas
+    const errorTallas = validarTallasAsignadas(
+      input.asignaciones,
+      new Map(curvaTallas(tallasDelCorte(corte)).map((t) => [t.talla, t.prendas])),
+    );
+    if (errorTallas) throw new AppError('VALIDACION', errorTallas, 400);
     if (!validarMaximoOperarios(input.asignaciones.length)) {
       throw new AppError('VALIDACION', `Máximo ${MAX_OPERARIOS_POR_OPERACION} operarios por operación`, 400);
     }
@@ -497,6 +515,7 @@ export const cortesService = {
         diferencial,
         tarifaEfectiva: tarifa,
         total: totalAsignacion(a.cantidad, tarifa),
+        tallas: [...a.tallas].sort((x, y) => x - y),
       };
     });
 
@@ -509,7 +528,9 @@ export const cortesService = {
   },
 
   async asignarGrupo(corteId: string, input: AsignarGrupoInput): Promise<CorteDetalleDTO> {
-    await corteAbiertoOError(corteId);
+    const corte = await corteAbiertoOError(corteId);
+    // hace el grupo entero: todas las tallas del corte son suyas
+    const tallas = curvaTallas(tallasDelCorte(corte)).map((t) => t.talla);
     const operaciones = await cortesRepository.listarOperacionesDeGrupo(corteId, input.grupo);
     if (operaciones.length === 0) {
       throw new AppError('NO_ENCONTRADO', `El corte no tiene grupo "${input.grupo}"`, 404);
@@ -535,6 +556,7 @@ export const cortesService = {
             diferencial,
             tarifaEfectiva: tarifa,
             total: totalAsignacion(op.cantidadObjetivo, tarifa),
+            tallas,
           },
         };
       }),

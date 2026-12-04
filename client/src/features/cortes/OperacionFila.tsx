@@ -4,6 +4,7 @@ import {
   formatBs,
   type CorteOperacionDTO,
   type OperarioDTO,
+  type PrendasTalla,
 } from '@taller/shared';
 import { useReemplazarAsignaciones } from '../../api/cortes';
 import { ErrorApi } from '../../api/client';
@@ -22,6 +23,7 @@ interface FilaEditor {
   cantidad: string;
   maestro: boolean;
   difBs: string; // vacío = usar el de configuración
+  tallas: number[]; // tallas que hizo ([] = sin marcar; con tallas, la cantidad sale de ellas)
 }
 
 /** Columnas de la tabla de operaciones: ⠿ · N · máquina · operación · CT ·
@@ -43,6 +45,7 @@ function desdeDTO(op: CorteOperacionDTO): FilaEditor[] {
     cantidad: String(a.cantidad),
     maestro: a.esMaestroExterno,
     difBs: a.esMaestroExterno ? formatBs(a.diferencial).replace(/ /g, '') : '',
+    tallas: a.tallas ?? [],
   }));
 }
 
@@ -50,6 +53,7 @@ export function OperacionFila({
   corteId,
   op,
   operarios,
+  curva,
   editable,
   manija,
   onEditar,
@@ -58,6 +62,8 @@ export function OperacionFila({
   corteId: string;
   op: CorteOperacionDTO;
   operarios: OperarioDTO[];
+  // curva de tallas del corte: al asignar se marca qué tallas hizo cada uno
+  curva: PrendasTalla[];
   editable: boolean;
   // cambios de último momento (solo con el corte abierto)
   manija?: HTMLAttributes<HTMLSpanElement>;
@@ -77,6 +83,23 @@ export function OperacionFila({
     setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, ...cambio } : f)));
     setSucio(true);
   };
+
+  // marcar/desmarcar una talla: la cantidad pasa a ser las prendas de sus
+  // tallas (corte + plus); sin tallas, la cantidad se escribe a mano
+  const prendasDe = new Map(curva.map((t) => [t.talla, t.prendas]));
+  const alternarTalla = (i: number, talla: number) => {
+    const f = filas[i];
+    const tallas = f.tallas.includes(talla)
+      ? f.tallas.filter((t) => t !== talla)
+      : [...f.tallas, talla].sort((a, b) => a - b);
+    const cantidad =
+      tallas.length > 0 ? String(tallas.reduce((s, t) => s + (prendasDe.get(t) ?? 0), 0)) : f.cantidad;
+    cambiar(i, { tallas, cantidad });
+  };
+  // quién marcó cada talla en esta operación (una talla, un solo operario)
+  const duenoTalla = new Map<number, number>();
+  filas.forEach((f, i) => f.tallas.forEach((t) => duenoTalla.set(t, i)));
+  const nombreDe = (id: string) => operarios.find((o) => o.id === id)?.nombre ?? 'otro operario';
 
   // feedback EN VIVO (verde/rojo instantáneo); la verdad la confirma el backend
   const vivo = useMemo(() => {
@@ -106,6 +129,7 @@ export function OperacionFila({
           cantidad: entero(f.cantidad),
           esMaestroExterno: f.maestro,
           ...(f.maestro && PATRON_BS.test(f.difBs) ? { diferencial: aCentavos(f.difBs) } : {}),
+          tallas: f.tallas,
         })),
       },
     });
@@ -215,7 +239,9 @@ export function OperacionFila({
                   onChange={(e) => cambiar(i, { cantidad: e.target.value.replace(/\D/g, '') })}
                   placeholder="piezas"
                   inputMode="numeric"
-                  className="mono w-16 rounded-md border border-gray-300 px-2 py-1 text-[13px] outline-none focus:border-acento"
+                  readOnly={f.tallas.length > 0}
+                  title={f.tallas.length > 0 ? 'Son las prendas de sus tallas (desmarcalas para escribirla)' : undefined}
+                  className="mono w-16 rounded-md border border-gray-300 px-2 py-1 text-[13px] outline-none read-only:bg-gray-50 read-only:text-gray-600 focus:border-acento"
                 />
                 <button
                   onClick={() => cambiar(i, { maestro: !f.maestro })}
@@ -252,6 +278,37 @@ export function OperacionFila({
                 >
                   ✕
                 </button>
+                {curva.length > 0 && (
+                  <div className="flex basis-full flex-wrap items-center gap-1 pl-0.5">
+                    <span className="text-[11px] text-gray-400">tallas</span>
+                    {curva.map(({ talla, prendas }) => {
+                      const dueno = duenoTalla.get(talla);
+                      const mia = dueno === i;
+                      const ajena = dueno !== undefined && !mia;
+                      return (
+                        <button
+                          key={talla}
+                          onClick={() => alternarTalla(i, talla)}
+                          disabled={ajena}
+                          title={
+                            ajena
+                              ? `La hizo ${nombreDe(filas[dueno].operarioId)}`
+                              : `Talla ${talla}: ${prendas} prendas`
+                          }
+                          className={`mono rounded border px-1.5 py-px text-[11px] font-semibold ${
+                            mia
+                              ? 'border-acento bg-acento text-white'
+                              : ajena
+                                ? 'cursor-not-allowed border-gray-200 bg-gray-100 text-gray-300 line-through'
+                                : 'border-gray-300 bg-white text-gray-600 hover:border-acento'
+                          }`}
+                        >
+                          {talla}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
               ))}
             </div>
@@ -271,6 +328,11 @@ export function OperacionFila({
                     maestro +{f.difBs || '0.10'}
                   </span>
                 )}
+                {f.tallas.length > 0 && (
+                  <span className="mono text-[11px] text-gray-500" title="Tallas que hizo">
+                    T {f.tallas.join(' · ')}
+                  </span>
+                )}
               </span>
               <span className="mono text-right">{f.cantidad} pzas</span>
               <span />
@@ -285,7 +347,7 @@ export function OperacionFila({
             {filas.length < MAX_OPERARIOS && (
               <button
                 onClick={() => {
-                  setFilas((fs) => [...fs, { operarioId: '', cantidad: '', maestro: false, difBs: '' }]);
+                  setFilas((fs) => [...fs, { operarioId: '', cantidad: '', maestro: false, difBs: '', tallas: [] }]);
                   setSucio(true);
                 }}
                 className="text-[12px] font-medium text-acento hover:underline"

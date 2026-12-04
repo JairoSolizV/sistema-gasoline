@@ -364,6 +364,46 @@ describe('roles: restricción estricta (PLAN_SERVICIO_CORTE §3)', () => {
   });
 });
 
+describe('tallas que hizo cada operario (2026-12-03)', () => {
+  test('se guardan y vuelven; cantidad distinta a sus tallas → 400', async () => {
+    // 28 a 32: 62 + plus 10 en la 28
+    const detalle = await crearCorteAbierto([62, 62, 62], [10]);
+    const op = detalle.operaciones[0];
+    const url = `/api/v1/cortes/${detalle.id}/operaciones/${op.id}/asignaciones`;
+
+    const mal = await request(app)
+      .put(url)
+      .send({ asignaciones: [{ operarioId: rubenId, cantidad: 124, tallas: [28, 30] }] });
+    expect(mal.status).toBe(400);
+    expect(mal.body.error.message).toMatch(/134 prendas/);
+
+    const bien = await request(app)
+      .put(url)
+      .send({
+        asignaciones: [
+          { operarioId: rubenId, cantidad: 134, tallas: [30, 28] },
+          { operarioId: clarisId, cantidad: 62, tallas: [32] },
+        ],
+      });
+    expect(bien.status).toBe(200);
+    const opRes = bien.body.data.operaciones[0];
+    expect(opRes.estado).toBe('asignada');
+    const deRuben = opRes.asignaciones.find((a: { operarioId: string }) => a.operarioId === rubenId);
+    expect(deRuben.tallas).toEqual([28, 30]);
+  });
+
+  test('asignar el grupo completo marca todas las tallas', async () => {
+    const detalle = await crearCorteAbierto([62, 62, 62]);
+    const op = detalle.operaciones[0];
+    const res = await request(app)
+      .post(`/api/v1/cortes/${detalle.id}/asignar-grupo`)
+      .send({ grupo: op.grupo, operarioId: rubenId });
+    expect(res.status).toBe(200);
+    const asig = res.body.data.operaciones.find((o: { id: string }) => o.id === op.id).asignaciones[0];
+    expect(asig.tallas).toEqual([28, 30, 32]);
+  });
+});
+
 describe('asignaciones — suma exacta y límites', () => {
   test('CA-3.1: un solo operario con las 372 → asignada, Bs 55.80', async () => {
     const detalle = await crearCorteAbierto();

@@ -111,3 +111,5 @@ ancho, sin los selectores de hilo (el elegido ya sale en la tabla) ni los textos
   Para que entre a lo ancho, la máquina se corta antes ("plana c/…"), la operación larga puede
   partirse en dos renglones y los nombres salen de hasta 10 letras ("FERNANDO VELASCO" →
   "FERNANDO"). Probado con el corte 32 (37 operaciones, 16 de ellas con 4 operarios): una hoja.
+- 2026-12-03: en la hoja de operaciones, la **curva de tallas** (talla y prendas, corte + plus) va
+  arriba a la derecha, debajo de "576 prendas · …".

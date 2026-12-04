@@ -104,6 +104,8 @@ export const asignacionInputSchema = z.object({
   esMaestroExterno: z.boolean().default(false),
   // centavos; si es maestro y no se envía, el server usa el diferencial de configuración
   diferencial: z.number().int().min(0).optional(),
+  // tallas que hizo (opcional): si llega una falla, se sabe quién la hizo
+  tallas: z.array(z.number().int().min(0)).max(40).default([]),
 });
 
 export const reemplazarAsignacionesSchema = z.object({

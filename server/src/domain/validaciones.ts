@@ -48,3 +48,29 @@ export function esReordenValido(
     actuales.every((id) => set.has(id))
   );
 }
+
+/** Tallas que hizo cada operario de una operación (pedido del dueño
+ *  2026-12-03: si llega una falla, saber quién hizo esa talla). Opcionales;
+ *  si se marcan: cada talla es del corte, ninguna se repite entre los operarios
+ *  de la operación y la cantidad es EXACTAMENTE las prendas de esas tallas
+ *  (corte + plus). Devuelve el error o null. */
+export function validarTallasAsignadas(
+  asignaciones: ReadonlyArray<{ cantidad: number; tallas: ReadonlyArray<number> }>,
+  prendasPorTalla: ReadonlyMap<number, number>,
+): string | null {
+  const usadas = new Set<number>();
+  for (const a of asignaciones) {
+    for (const t of a.tallas) {
+      if (!prendasPorTalla.has(t)) return `La talla ${t} no es de este corte`;
+      if (usadas.has(t)) return `La talla ${t} está marcada en dos operarios`;
+      usadas.add(t);
+    }
+    if (a.tallas.length > 0) {
+      const prendas = a.tallas.reduce((s, t) => s + (prendasPorTalla.get(t) ?? 0), 0);
+      if (prendas !== a.cantidad) {
+        return `Las tallas ${a.tallas.join(', ')} son ${prendas} prendas, no ${a.cantidad}`;
+      }
+    }
+  }
+  return null;
+}

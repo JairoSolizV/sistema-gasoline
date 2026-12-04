@@ -1,4 +1,4 @@
-import { formatBs, type CorteDetalleDTO, type CorteOperacionDTO } from '@taller/shared';
+import { curvaTallas, formatBs, type CorteDetalleDTO, type CorteOperacionDTO } from '@taller/shared';
 import { COLORES_GRUPO } from './CambiosOperaciones';
 import { ESTILO_ESTADO_OP, etiquetaGrupo } from './estados';
 
@@ -68,22 +68,48 @@ export function OperacionesImpresas({
   // lo que todavía no tiene dueño: prendas del saldo × su CT
   const faltaAsignar = corte.operaciones.reduce((a, o) => a + Math.max(0, o.diferencia) * o.ct, 0);
   const abierto = corte.estado === 'abierto';
+  const curva = curvaTallas(corte);
 
   return (
     <div className="operaciones-impresas hidden print:block">
-      <div className="flex items-baseline justify-between">
-        <span className="text-sm font-semibold">
-          Operaciones · COD {corte.codigo} · {corte.modeloNombre}
-        </span>
-        <span className="text-xs text-gray-600">
-          {corte.cantidadTotal} prendas · {completas}/{corte.operaciones.length} operaciones completas
-        </span>
-      </div>
-      <div className="mb-1.5 text-xs">
-        Precio por prenda (Σ CT){' '}
-        <span className="mono font-semibold">Bs {formatBs(corte.costoManoObraPrenda)}</span>
-        <span className="text-gray-500"> · </span>
-        Total del corte <span className="mono font-semibold">Bs {formatBs(corte.costoTotalCorte)}</span>
+      <div className="mb-1.5 flex items-start justify-between gap-4">
+        <div>
+          <div className="text-sm font-semibold">
+            Operaciones · COD {corte.codigo} · {corte.modeloNombre}
+          </div>
+          <div className="text-xs">
+            Precio por prenda (Σ CT){' '}
+            <span className="mono font-semibold">Bs {formatBs(corte.costoManoObraPrenda)}</span>
+            <span className="text-gray-500"> · </span>
+            Total del corte <span className="mono font-semibold">Bs {formatBs(corte.costoTotalCorte)}</span>
+          </div>
+        </div>
+        <div className="flex-none text-right">
+          <div className="text-xs whitespace-nowrap text-gray-600">
+            {corte.cantidadTotal} prendas · {completas}/{corte.operaciones.length} operaciones completas
+          </div>
+          {/* curva de tallas (corte + plus), debajo de las prendas */}
+          <table className="curva-tallas mt-0.5 ml-auto">
+            <tbody>
+              <tr>
+                <th className="pr-1 text-left">Talla</th>
+                {curva.map((t) => (
+                  <th key={t.talla} className="mono text-right">
+                    {t.talla}
+                  </th>
+                ))}
+              </tr>
+              <tr>
+                <td className="pr-1 text-left text-gray-600">Prendas</td>
+                {curva.map((t) => (
+                  <td key={t.talla} className="mono text-right">
+                    {t.prendas}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="acumulado mb-2 rounded border border-gray-300 px-2 py-1">

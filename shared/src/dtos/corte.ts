@@ -14,6 +14,7 @@ export interface AsignacionDTO {
   diferencial: number; // centavos
   tarifaEfectiva: number; // centavos = ct + diferencial
   total: number; // centavos = cantidad × tarifaEfectiva
+  tallas: number[]; // tallas que hizo ([] = sin marcar)
 }
 
 export interface CorteOperacionDTO {

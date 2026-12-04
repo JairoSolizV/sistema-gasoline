@@ -280,6 +280,9 @@ model Asignacion {
   diferencial      Int            @default(0) // centavos; 10 por defecto si maestro externo (editable)
   tarifaEfectiva   Int // centavos = ct + diferencial
   total            Int // centavos = cantidad × tarifaEfectiva (aritmética entera exacta)
+  // tallas que hizo (opcional, informativo: quién hizo cada talla si llega una
+  // falla). Si se marcan, cantidad = prendas de esas tallas (corte + plus).
+  tallas           Int[]          @default([])
 
   @@index([operarioId])
 }

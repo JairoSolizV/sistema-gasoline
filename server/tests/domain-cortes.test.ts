@@ -7,6 +7,7 @@ import {
   puedeCerrarCorte,
   validarMaximoOperarios,
   validarSumaExacta,
+  validarTallasAsignadas,
 } from '../src/domain/validaciones.js';
 
 describe('CA-2.1 / CA-2.2 — cantidad total del corte (el PLUS se paga)', () => {
@@ -104,5 +105,41 @@ describe('CA-8.3 — cierre bloqueado si algo no cuadra', () => {
     expect(puedeCerrarCorte(['asignada', 'parcial', 'asignada'])).toBe(false);
     expect(puedeCerrarCorte(['asignada', 'sin_asignar'])).toBe(false);
     expect(puedeCerrarCorte([])).toBe(false);
+  });
+});
+
+describe('tallas que hizo cada operario (opcionales)', () => {
+  // 28: 62 + plus 10, 30: 62, 32: 62
+  const curva = new Map([
+    [28, 72],
+    [30, 62],
+    [32, 62],
+  ]);
+  test('sin tallas marcadas no se controla nada', () => {
+    expect(validarTallasAsignadas([{ cantidad: 100, tallas: [] }], curva)).toBeNull();
+  });
+  test('cantidad = prendas de sus tallas (el plus cuenta)', () => {
+    expect(
+      validarTallasAsignadas(
+        [
+          { cantidad: 134, tallas: [28, 30] },
+          { cantidad: 62, tallas: [32] },
+        ],
+        curva,
+      ),
+    ).toBeNull();
+    expect(validarTallasAsignadas([{ cantidad: 124, tallas: [28, 30] }], curva)).toMatch(/134 prendas, no 124/);
+  });
+  test('una talla no se repite entre operarios ni es ajena al corte', () => {
+    expect(
+      validarTallasAsignadas(
+        [
+          { cantidad: 72, tallas: [28] },
+          { cantidad: 134, tallas: [28, 30] },
+        ],
+        curva,
+      ),
+    ).toMatch(/talla 28 está marcada en dos/);
+    expect(validarTallasAsignadas([{ cantidad: 62, tallas: [40] }], curva)).toMatch(/talla 40 no es de este corte/);
   });
 });

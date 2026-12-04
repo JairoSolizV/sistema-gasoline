@@ -196,6 +196,17 @@ body {
     padding-top: 4px;
     padding-bottom: 4px;
   }
+  /* curva de tallas de arriba a la derecha: cuadritos chicos */
+  .operaciones-impresas table.curva-tallas {
+    table-layout: auto;
+  }
+  .operaciones-impresas .curva-tallas th,
+  .operaciones-impresas .curva-tallas td {
+    border: 1px solid #d1d5db;
+    padding: 0 5px !important;
+    font-size: 11px;
+    text-transform: none;
+  }
 
   /* el gris de fondo de la pantalla no va al papel (ni al PDF) */
   html,

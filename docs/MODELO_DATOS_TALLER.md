@@ -156,10 +156,11 @@ Reparto de una `CorteOperacion` entre operarios. Máximo **4** por operación (e
 | `diferencial` | decimal(10,2) | 0.00 normal; 0.10 por defecto si maestro externo (editable) |
 | `tarifa_efectiva` | decimal(10,2) | **= `ct` (de la CorteOperacion) + `diferencial`** |
 | `total` | decimal(10,2) | **= `cantidad` × `tarifa_efectiva`** (redondeado 2 dec.) |
+| `tallas` | int[] | Tallas que hizo (opcional, 2026-12-03). Si se marcan, `cantidad` = prendas de esas tallas (corte + plus) y ninguna talla se repite entre los operarios de la operación. Asignar un grupo completo marca todas. Sirve para saber quién hizo una talla si llega una falla; no cambia el pago. |
 
 **Relaciones:** pertenece a una `CorteOperacion` y a un `Operario`.
 **Reglas:**
-- Máx. 3 asignaciones por `corte_operacion_id`.
+- Máx. 4 asignaciones por `corte_operacion_id` (eran 3; 2026-11-30).
 - `Σ cantidad` de las asignaciones de una operación **debe ser exactamente** `cantidad_objetivo` para que quede `asignada`.
 - `tarifa_efectiva` y `total` se guardan calculados (no solo derivados en runtime) para auditabilidad.
 

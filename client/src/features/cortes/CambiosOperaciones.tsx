@@ -2,6 +2,7 @@
 // editar, agregar, quitar). Estos cambios son SOLO del corte: el modelo no se
 // toca, y cada uno queda en el historial que se muestra al final.
 import {
+  curvaTallas,
   formatBs,
   type CampoOperacion,
   type CorteCambioDTO,
@@ -167,6 +168,7 @@ export function GrupoCorte({
                 corteId={corte.id}
                 op={op}
                 operarios={operarios}
+                curva={curvaTallas(corte)}
                 editable={editable}
                 manija={editable ? manija(op.id) : undefined}
                 onEditar={editable ? () => onEditar(op) : undefined}
