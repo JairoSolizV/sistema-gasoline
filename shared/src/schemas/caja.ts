@@ -78,10 +78,11 @@ export const arqueoInputSchema = z.object({
 export const categoriaCajaInputSchema = z.object({
   nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(40),
   tipo: z.enum(['ingreso', 'egreso']),
+  familia: z.boolean().default(false),
 });
 
 export const editarCategoriaCajaSchema = z
-  .object({ nombre: z.string().trim().min(1).max(40), activo: z.boolean() })
+  .object({ nombre: z.string().trim().min(1).max(40), activo: z.boolean(), familia: z.boolean() })
   .partial()
   .refine((o) => Object.keys(o).length > 0, { message: 'Nada que actualizar' });
 
@@ -90,3 +91,6 @@ export type MovimientoCajaInput = z.infer<typeof movimientoCajaInputSchema>;
 export type ArqueoInput = z.infer<typeof arqueoInputSchema>;
 export type CategoriaCajaInput = z.infer<typeof categoriaCajaInputSchema>;
 export type EditarCategoriaCajaInput = z.infer<typeof editarCategoriaCajaSchema>;
+
+/** Hoja semanal de gastos: cualquier día de la semana (lunes a sábado). */
+export const semanaGastosQuerySchema = z.object({ fecha: dia });

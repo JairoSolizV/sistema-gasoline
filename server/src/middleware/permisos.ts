@@ -31,9 +31,11 @@ export const REGLAS: Regla[] = [
   R(/^\/dashboard$/, ['inicio']),
 
   // ── personal
-  R(/^\/operarios(\/|$)/, ['operarios', 'anticipos', 'rendicion', 'cortes', 'asistencia', 'modelos', 'liquidacion', 'caja'], ['operarios']),
+  R(/^\/operarios(\/|$)/, ['operarios', 'anticipos', 'rendicion', 'cortes', 'cuaderno', 'asistencia', 'modelos', 'liquidacion', 'caja'], ['operarios']),
   R(/^\/anticipos(\/|$)/, ['anticipos', 'rendicion', 'liquidacion'], ['anticipos']),
   R(/^\/asistencia(\/|$)/, ['asistencia'], ['asistencia']),
+  // cuaderno diario y rendimiento (docs/PLAN_CUADERNO_DIARIO.md)
+  R(/^\/cuaderno(\/|$)/, ['cuaderno'], ['cuaderno']),
   R(/^\/liquidacion$/, ['liquidacion']),
   R(/^\/rendicion(\/|$)/, ['rendicion']),
 
@@ -45,7 +47,7 @@ export const REGLAS: Regla[] = [
   R(/^\/cortes\/[^/]+\/requerimiento(\/|$)/, ['cortes', 'inventario', 'costos'], ['cortes']),
   R(
     /^\/cortes(\/|$)/,
-    ['cortes', 'ventas', 'cuentasPorCobrar', 'costos', 'inventario', 'miPlata', 'tablero', 'asistencia'],
+    ['cortes', 'cuaderno', 'ventas', 'cuentasPorCobrar', 'costos', 'inventario', 'miPlata', 'tablero', 'asistencia'],
     ['cortes'],
   ),
 

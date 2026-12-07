@@ -15,6 +15,8 @@ import { NuevoCortePage } from './features/cortes/NuevoCortePage';
 import { CorteDetallePage } from './features/cortes/CorteDetallePage';
 import { AnticiposPage } from './features/anticipos/AnticiposPage';
 import { AsistenciaPage } from './features/asistencia/AsistenciaPage';
+import { CuadernoPage } from './features/cuaderno/CuadernoPage';
+import { RendimientoPage } from './features/cuaderno/RendimientoPage';
 import { ComprasPage, CostosFijosPage, CostosPage, InventarioPage } from './features/costos/CostosPage';
 import { FichaCostoPage } from './features/costos/FichaCostoPage';
 import { LiquidacionPage } from './features/liquidacion/LiquidacionPage';
@@ -23,6 +25,8 @@ import { ConfiguracionPage } from './features/configuracion/ConfiguracionPage';
 import { TableroPage } from './features/dinero/TableroPage';
 import { VentasPage } from './features/dinero/VentasPage';
 import { CajaPage } from './features/dinero/CajaPage';
+import { HojaGastosPage } from './features/dinero/HojaGastosPage';
+import { CuadernoGastosPage } from './features/dinero/CuadernoGastosPage';
 import { MiPlataPage } from './features/dinero/MiPlataPage';
 import { GuiaPage } from './features/guia/GuiaPage';
 import { ReportesPage } from './features/reportes/ReportesPage';
@@ -59,6 +63,8 @@ export const router = createBrowserRouter([
           { path: '/cortes/nuevo', element: <NuevoCortePage /> },
           { path: '/cortes/:corteId', element: <CorteDetallePage /> },
           { path: '/anticipos', element: <AnticiposPage /> },
+          { path: '/cuaderno', element: <CuadernoPage /> },
+          { path: '/cuaderno/rendimiento', element: <RendimientoPage /> },
           { path: '/asistencia', element: <AsistenciaPage /> },
           { path: '/liquidacion', element: <LiquidacionPage /> },
           { path: '/rendicion', element: <RendicionPage /> },
@@ -71,6 +77,8 @@ export const router = createBrowserRouter([
           { path: '/tablero', element: <TableroPage /> },
           { path: '/ventas', element: <VentasPage /> },
           { path: '/caja', element: <CajaPage /> },
+          { path: '/caja/semana', element: <HojaGastosPage /> },
+          { path: '/caja/diario', element: <CuadernoGastosPage /> },
           { path: '/mi-plata', element: <MiPlataPage /> },
           { path: '/guia', element: <GuiaPage /> },
           { path: '/reportes', element: <ReportesPage /> },

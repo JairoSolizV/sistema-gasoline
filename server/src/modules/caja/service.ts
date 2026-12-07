@@ -25,6 +25,11 @@ import {
   type MovimientoCajaInput,
   type OrigenCaja,
   type ResumenCajaDTO,
+  type CuadernoGastosDiaDTO,
+  type HojaGastosSemanaDTO,
+  type LineaGastoDTO,
+  type SeccionGastos,
+  type SeccionGastosDTO,
 } from '@taller/shared';
 import { diaEnBolivia } from '../../lib/hoy.js';
 import { AppError } from '../../middleware/errors.js';
@@ -57,6 +62,7 @@ const aCategoriaDTO = (c: Awaited<ReturnType<typeof cajaRepository.categorias>>[
   tipo: c.tipo,
   clave: c.clave,
   activo: c.activo,
+  familia: c.familia,
 });
 
 /** Todos los movimientos de las cajas con fecha en [desde, hasta). */
@@ -207,6 +213,119 @@ export async function movimientos(desde: string, hasta: string): Promise<Movimie
   return lista.sort((a, b) => b.fecha.localeCompare(a.fecha) || a.id.localeCompare(b.id));
 }
 
+// ── Hoja semanal de gastos (docs/PLAN_CUADERNO_DIARIO.md §3) ──────────────────
+
+const SECCIONES_GASTOS: { seccion: SeccionGastos; titulo: string; claves: string[] }[] = [
+  { seccion: 'compras', titulo: 'Compras de tela e insumos', claves: ['insumos'] },
+  {
+    seccion: 'taller',
+    titulo: 'Gastos y costos del taller',
+    claves: ['transporte', 'impuestos', 'banco', 'servicios_externos', 'otros_egreso'],
+  },
+  { seccion: 'servicios_basicos', titulo: 'Servicios básicos', claves: ['servicios_basicos'] },
+  { seccion: 'maquinas', titulo: 'Mantenimiento de máquinas', claves: ['maquinas'] },
+  { seccion: 'alimentacion', titulo: 'Alimentación del taller', claves: ['comida'] },
+  { seccion: 'operarios', titulo: 'Adelantos y pagos a operarios', claves: ['operarios'] },
+  { seccion: 'familia', titulo: 'Familia (gastos de la casa)', claves: [] },
+];
+
+/** Lunes de la semana del día (el domingo es de la semana que empezó el lunes anterior). */
+function lunesDe(dia: string): string {
+  const d = diaADate(dia);
+  return sumarDias(dia, -((d.getUTCDay() + 6) % 7));
+}
+
+/** Sección de la hoja de una categoría: la familia primero; si no, por su clave
+ *  (las categorías propias del dueño van a «Gastos del taller»). */
+function seccionDeCategoria(c: { clave: string | null; familia: boolean } | undefined): SeccionGastos {
+  if (c?.familia) return 'familia';
+  return SECCIONES_GASTOS.find((s) => c?.clave && s.claves.includes(c.clave))?.seccion ?? 'taller';
+}
+
+/** Gastos de [desde, hasta) por sección: egresos de la caja (sin transferencias
+ *  ni arqueos) y, en Compras, las compras a crédito (anotadas, sin sumar). */
+async function gastosEntre(desde: string, hasta: string) {
+  const [movs, categorias, credito] = await Promise.all([
+    movimientos(desde, hasta),
+    cajaRepository.categorias(),
+    cajaRepository.comprasCredito({ gte: diaADate(desde), lt: diaADate(hasta) }),
+  ]);
+  const categoria = new Map(categorias.map((c) => [c.id, c]));
+  const seccionDe = (m: MovimientoCajaDTO) => seccionDeCategoria(m.categoria ? categoria.get(m.categoria.id) : undefined);
+  const egresos = movs.filter((m) => m.tipo === 'egreso' && m.origen !== 'transferencia' && m.origen !== 'arqueo');
+  const secciones: SeccionGastosDTO[] = SECCIONES_GASTOS.map(({ seccion, titulo }) => {
+    const lineas: LineaGastoDTO[] = egresos
+      .filter((m) => seccionDe(m) === seccion)
+      .map((m) => ({
+        fecha: m.fecha,
+        descripcion: m.descripcion,
+        categoria: m.categoria?.nombre ?? null,
+        caja: m.caja,
+        origen: m.origen,
+        origenId: m.origenId,
+        montoBs: m.montoBs,
+      }));
+    const total = lineas.reduce((s, l) => s + l.montoBs, 0);
+    if (seccion === 'compras') {
+      for (const c of credito) {
+        lineas.push({
+          fecha: dateADia(c.fecha),
+          descripcion: `${c.insumo.nombre} · ${c.tienda}${c.codigoCorte ? ` · COD ${c.codigoCorte}` : ''} (a crédito)`,
+          categoria: null,
+          caja: null,
+          origen: 'compra',
+          origenId: c.id,
+          montoBs: c.precioTotal,
+        });
+      }
+    }
+    lineas.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.descripcion.localeCompare(b.descripcion, 'es'));
+    return {
+      seccion,
+      titulo,
+      familia: seccion === 'familia',
+      lineas,
+      total,
+      credito: lineas.filter((l) => l.caja == null).reduce((s, l) => s + l.montoBs, 0),
+    };
+  });
+  return {
+    secciones,
+    categorias,
+    totalTaller: secciones.filter((s) => !s.familia).reduce((a, s) => a + s.total, 0),
+    totalFamilia: secciones.filter((s) => s.familia).reduce((a, s) => a + s.total, 0),
+    ingresos: movs
+      .filter((m) => m.tipo === 'ingreso' && m.origen !== 'transferencia' && m.origen !== 'arqueo')
+      .reduce((a, m) => a + m.montoBs, 0),
+  };
+}
+
+async function hojaSemanal(fecha: string): Promise<HojaGastosSemanaDTO> {
+  const lunes = lunesDe(fecha);
+  const { secciones, totalTaller, totalFamilia, ingresos } = await gastosEntre(lunes, sumarDias(lunes, 7));
+  const domingo = sumarDias(lunes, 6);
+  const conDomingo = secciones.some((s) => s.lineas.some((l) => l.fecha === domingo));
+  return { lunes, hasta: conDomingo ? domingo : sumarDias(lunes, 5), secciones, totalTaller, totalFamilia, ingresos };
+}
+
+/** Cuaderno diario de gastos: lo de un día y las categorías para anotar a mano
+ *  (sin las de compras de insumos ni operarios: esas se anotan en su pantalla). */
+async function cuadernoDia(fecha: string): Promise<CuadernoGastosDiaDTO> {
+  const { secciones, categorias, totalTaller, totalFamilia } = await gastosEntre(fecha, sumarDias(fecha, 1));
+  return {
+    fecha,
+    secciones,
+    totalTaller,
+    totalFamilia,
+    // la primera de cada sección es la que viene elegida: los retiros, al final
+    categorias: categorias
+      .filter((c) => c.tipo === 'egreso' && c.activo)
+      .sort((a, b) => Number(a.clave === 'retiros') - Number(b.clave === 'retiros'))
+      .map((c) => ({ id: c.id, nombre: c.nombre, seccion: seccionDeCategoria(c) }))
+      .filter((c) => c.seccion !== 'compras' && c.seccion !== 'operarios'),
+  };
+}
+
 async function inicioDe(caja: Caja) {
   return (await cajaRepository.inicios()).find((i) => i.caja === caja) ?? null;
 }
@@ -222,6 +341,9 @@ async function saldoAl(caja: Caja, dia: string): Promise<number> {
 }
 
 export const cajaService = {
+  semana: hojaSemanal,
+  dia: cuadernoDia,
+
   async mes(anio: number, mes: number): Promise<CajaMesDTO> {
     const inicioMes = primerDia(anio, mes);
     const finMes = mes === 12 ? primerDia(anio + 1, 1) : primerDia(anio, mes + 1);
@@ -366,7 +488,7 @@ export const cajaService = {
     if (await cajaRepository.categoriaPorNombre(input.nombre)) {
       throw new AppError('NOMBRE_REPETIDO', `Ya hay una categoría "${input.nombre}"`, 409);
     }
-    return aCategoriaDTO(await cajaRepository.crearCategoria({ nombre: input.nombre, tipo: input.tipo, orden: 50 }));
+    return aCategoriaDTO(await cajaRepository.crearCategoria({ nombre: input.nombre, tipo: input.tipo, familia: input.familia, orden: 50 }));
   },
 
   /** Las que usa el sistema (con clave) se renombran pero no se desactivan. */

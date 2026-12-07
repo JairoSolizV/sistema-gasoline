@@ -83,6 +83,7 @@ export function ConfiguracionPage() {
   const [nombre, setNombre] = useState('');
   const [topeBs, setTopeBs] = useState('');
   const [difBs, setDifBs] = useState('');
+  const [nocheBs, setNocheBs] = useState('');
   const [margenPct, setMargenPct] = useState('');
   const [prendasMes, setPrendasMes] = useState('');
   const [tasaUsd, setTasaUsd] = useState('');
@@ -94,6 +95,7 @@ export function ConfiguracionPage() {
       setNombre(data.nombreTaller ?? '');
       setTopeBs(aTexto(data.topeAnticipoAdvertencia));
       setDifBs(aTexto(data.diferencialMaestroExterno));
+      setNocheBs(aTexto(data.extraNoche));
       setMargenPct(String(data.margenVenta / 100));
       setPrendasMes(String(data.prendasMesCostoFijo));
       setTasaUsd(String(data.tasaCambioUsd / 10_000));
@@ -103,6 +105,7 @@ export function ConfiguracionPage() {
 
   const topeValido = PATRON_BS.test(topeBs);
   const difValido = PATRON_BS.test(difBs);
+  const nocheValido = PATRON_BS.test(nocheBs);
   const margenValido = /^\d+([.,]\d{1,2})?$/.test(margenPct.trim());
   const prendasValidas = Number(prendasMes) >= 1;
   const tasaValida = /^\d+([.,]\d{1,4})?$/.test(tasaUsd.trim()) && Number(tasaUsd.trim().replace(',', '.')) > 0;
@@ -110,6 +113,7 @@ export function ConfiguracionPage() {
   const todoValido =
     topeValido &&
     difValido &&
+    nocheValido &&
     margenValido &&
     prendasValidas &&
     tasaValida &&
@@ -121,6 +125,7 @@ export function ConfiguracionPage() {
       nombreTaller: nombre.trim() === '' ? null : nombre.trim(),
       topeAnticipoAdvertencia: aCentavos(topeBs),
       diferencialMaestroExterno: aCentavos(difBs),
+      extraNoche: aCentavos(nocheBs),
       margenVenta: Math.round(Number(margenPct.trim().replace(',', '.')) * 100),
       prendasMesCostoFijo: Number(prendasMes),
       tasaCambioUsd: Math.round(Number(tasaUsd.trim().replace(',', '.')) * 10_000),
@@ -186,6 +191,25 @@ export function ConfiguracionPage() {
               />
             </div>
             {!difValido && <p className="mt-1 text-xs text-error">Monto inválido (ej. 0.10)</p>}
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <label className="mb-1 block text-sm font-medium">Extra del turno noche (por pieza)</label>
+            <p className="mb-2 text-xs text-gray-500">
+              Lo anotado de <strong>noche</strong> en el cuaderno diario se paga al CT de la operación
+              más este extra, y se gana en la fecha de esa noche (cuenta «Turno noche»). Cambiarlo
+              afecta <strong>solo lo que se anote después</strong>.
+            </p>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500">Bs</span>
+              <input
+                value={nocheBs}
+                onChange={(e) => setNocheBs(e.target.value)}
+                inputMode="decimal"
+                className={`${claseInput} mono`}
+              />
+            </div>
+            {!nocheValido && <p className="mt-1 text-xs text-error">Monto inválido (ej. 0.10)</p>}
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">

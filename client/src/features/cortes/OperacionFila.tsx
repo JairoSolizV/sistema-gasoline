@@ -41,8 +41,50 @@ export function columnasOperacion(conAcciones: boolean): string {
 const entero = (s: string) => (/^\d+$/.test(s.trim()) ? parseInt(s, 10) : 0);
 const PATRON_BS = /^\d+(\.\d{1,2})?$/;
 
+/** Lo anotado en el CUADERNO DIARIO (docs/PLAN_CUADERNO_DIARIO.md), agrupado
+ *  por operario y turno: en el corte se ve, pero se corrige en el cuaderno. */
+interface DelCuaderno {
+  operarioId: string;
+  nombre: string;
+  turno: 'dia' | 'noche';
+  cantidad: number;
+  total: number;
+  dias: string[]; // 'aaaa-mm-dd', en orden
+  tallas: number[];
+}
+
+function delCuaderno(op: CorteOperacionDTO): DelCuaderno[] {
+  const grupos = new Map<string, DelCuaderno>();
+  for (const a of op.asignaciones) {
+    if (a.turno == null) continue;
+    const clave = `${a.operarioId}:${a.turno}`;
+    const g = grupos.get(clave) ?? {
+      operarioId: a.operarioId,
+      nombre: a.operarioNombre,
+      turno: a.turno,
+      cantidad: 0,
+      total: 0,
+      dias: [],
+      tallas: [],
+    };
+    g.cantidad += a.cantidad;
+    g.total += a.total;
+    if (a.fecha && !g.dias.includes(a.fecha)) g.dias.push(a.fecha);
+    g.tallas.push(...a.tallas);
+    grupos.set(clave, g);
+  }
+  return [...grupos.values()].map((g) => ({
+    ...g,
+    dias: g.dias.sort(),
+    tallas: [...new Set(g.tallas)].sort((x, y) => x - y),
+  }));
+}
+
+const diaCorto = (dia: string) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
+
 function desdeDTO(op: CorteOperacionDTO): FilaEditor[] {
-  return op.asignaciones.map((a) => ({
+  // solo las filas cargadas en el corte: las del cuaderno no se editan acá
+  return op.asignaciones.filter((a) => a.turno == null).map((a) => ({
     operarioId: a.operarioId,
     cantidad: String(a.cantidad),
     maestro: a.esMaestroExterno,
@@ -104,18 +146,30 @@ export function OperacionFila({
       tallas.length > 0 ? String(tallas.reduce((s, t) => s + (prendasDe.get(t) ?? 0), 0)) : f.cantidad;
     cambiar(i, { tallas, cantidad });
   };
-  // quién marcó cada talla en esta operación (una talla, un solo operario)
+  // lo anotado en el cuaderno diario (de solo lectura acá)
+  const cuaderno = useMemo(() => delCuaderno(op), [op]);
+  const delCorte = op.asignaciones.filter((a) => a.turno == null);
+  const piezasCuaderno = cuaderno.reduce((a, c) => a + c.cantidad, 0);
+  // quién marcó cada talla en esta operación (una talla, un solo operario):
+  // índice de la fila del editor, o el nombre si viene del cuaderno
   const duenoTalla = new Map<number, number>();
   filas.forEach((f, i) => f.tallas.forEach((t) => duenoTalla.set(t, i)));
+  const tallaDelCuaderno = new Map<number, string>();
+  for (const c of cuaderno) for (const t of c.tallas) tallaDelCuaderno.set(t, c.nombre);
   const nombreDe = (id: string) => operarios.find((o) => o.id === id)?.nombre ?? 'otro operario';
+  // hasta 4 operarios distintos contando los del cuaderno
+  const soloEnCuaderno = new Set(
+    cuaderno.map((c) => c.operarioId).filter((id) => !filas.some((f) => f.operarioId === id)),
+  ).size;
 
   // feedback EN VIVO (verde/rojo instantáneo); la verdad la confirma el backend
   const vivo = useMemo(() => {
-    const asignado = filas.reduce((a, f) => a + entero(f.cantidad), 0);
+    const asignado = piezasCuaderno + filas.reduce((a, f) => a + entero(f.cantidad), 0);
     const diferencia = op.cantidadObjetivo - asignado;
-    const estado = filas.length === 0 ? 'sin_asignar' : diferencia === 0 ? 'asignada' : 'parcial';
+    const estado =
+      filas.length === 0 && cuaderno.length === 0 ? 'sin_asignar' : diferencia === 0 ? 'asignada' : 'parcial';
     return { estado, asignado, diferencia };
-  }, [filas, op.cantidadObjetivo]);
+  }, [filas, op.cantidadObjetivo, piezasCuaderno, cuaderno.length]);
 
   const badge = etiquetaOperacion(vivo);
 
@@ -307,17 +361,20 @@ export function OperacionFila({
                     {curva.length > 0 && <span className="text-[11px] text-gray-400">tallas</span>}
                     {curva.map(({ talla, prendas }) => {
                       const dueno = duenoTalla.get(talla);
+                      const delCuadernoNombre = tallaDelCuaderno.get(talla);
                       const mia = dueno === i;
-                      const ajena = dueno !== undefined && !mia;
+                      const ajena = (dueno !== undefined && !mia) || delCuadernoNombre !== undefined;
                       return (
                         <button
                           key={talla}
                           onClick={() => alternarTalla(i, talla)}
                           disabled={ajena}
                           title={
-                            ajena
-                              ? `La hizo ${nombreDe(filas[dueno].operarioId)}`
-                              : `Talla ${talla}: ${prendas} prendas`
+                            delCuadernoNombre !== undefined
+                              ? `La hizo ${delCuadernoNombre} (cuaderno)`
+                              : ajena
+                                ? `La hizo ${nombreDe(filas[dueno!].operarioId)}`
+                                : `Talla ${talla}: ${prendas} prendas`
                           }
                           className={`mono rounded border px-1.5 py-px text-[11px] font-semibold ${
                             mia
@@ -338,6 +395,33 @@ export function OperacionFila({
             </div>
           </div>
         )}
+        {/* lo anotado en el cuaderno diario: se ve acá, se corrige en el cuaderno */}
+        {cuaderno.map((c) => (
+          <div key={`${c.operarioId}:${c.turno}`} className="items-center text-[13px] text-gray-600" style={grilla}>
+            <span className="flex flex-wrap items-center gap-x-2" style={{ gridColumn: '4' }}>
+              <span className="text-gray-300">└</span>
+              <span className="font-medium text-gray-800">{c.nombre}</span>
+              <span
+                title="Anotado en el cuaderno diario: se corrige allá"
+                className={`rounded-full px-1.5 text-[10px] font-semibold ${c.turno === 'noche' ? 'bg-[#2c2f5a] text-white' : 'bg-gray-100 text-gray-500'}`}
+              >
+                {c.turno === 'noche' ? '🌙 noche' : 'cuaderno'}
+              </span>
+              <span className="mono text-[11px] text-gray-500" title="Días anotados">
+                {c.dias.map(diaCorto).join(' · ')}
+              </span>
+              {c.tallas.length > 0 && (
+                <span className="mono text-[11px] text-gray-500" title="Tallas que hizo">
+                  T {c.tallas.join(' · ')}
+                </span>
+              )}
+            </span>
+            <span className="mono text-right">{c.cantidad} pzas</span>
+            <span />
+            <span className="mono text-right">Bs {formatBs(c.total)}</span>
+          </div>
+        ))}
+
         {!puedeAsignar &&
           filas.map((f, i) => (
             // operario debajo de la operación, piezas bajo el CT y monto bajo el total
@@ -345,7 +429,7 @@ export function OperacionFila({
               <span className="flex items-center gap-2" style={{ gridColumn: '4' }}>
                 <span className="text-gray-300">└</span>
                 <span className="font-medium text-gray-800">
-                  {op.asignaciones[i]?.operarioNombre}
+                  {delCorte[i]?.operarioNombre}
                 </span>
                 {f.maestro && (
                   <span className="rounded-full bg-[rgba(47,111,224,0.1)] px-1.5 text-[10px] font-semibold text-acento">
@@ -357,23 +441,23 @@ export function OperacionFila({
                     T {f.tallas.join(' · ')}
                   </span>
                 )}
-                {op.esEmpaque && op.asignaciones[i]?.fecha && (
+                {op.esEmpaque && delCorte[i]?.fecha && (
                   <span className="mono text-[11px] text-gray-500" title="Día en que hizo el empaque">
-                    {op.asignaciones[i].fecha!.split('-').reverse().join('/')}
+                    {delCorte[i].fecha!.split('-').reverse().join('/')}
                   </span>
                 )}
               </span>
               <span className="mono text-right">{f.cantidad} pzas</span>
               <span />
               <span className="mono text-right">
-                Bs {formatBs(op.asignaciones[i]?.total ?? 0)}
+                Bs {formatBs(delCorte[i]?.total ?? 0)}
               </span>
             </div>
           ))}
 
         {puedeAsignar && (
           <div className="flex items-center gap-3 pt-0.5" style={{ paddingLeft: 'calc(7.75rem + 2.25rem)' /* ⠿ + N + máquina + 3 huecos */ }}>
-            {filas.length < MAX_OPERARIOS && (
+            {filas.length + soloEnCuaderno < MAX_OPERARIOS && (
               <button
                 onClick={() => {
                   setFilas((fs) => [...fs, { operarioId: '', cantidad: '', maestro: false, difBs: '', tallas: [], fecha: hoyLocalISO() }]);
@@ -381,7 +465,7 @@ export function OperacionFila({
                 }}
                 className="text-[12px] font-medium text-acento hover:underline"
               >
-                + operario {filas.length > 0 ? `(${filas.length}/${MAX_OPERARIOS})` : ''}
+                + operario {filas.length + soloEnCuaderno > 0 ? `(${filas.length + soloEnCuaderno}/${MAX_OPERARIOS})` : ''}
               </button>
             )}
             {sucio && (

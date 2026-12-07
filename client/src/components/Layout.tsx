@@ -28,6 +28,7 @@ function Icono({ d }: { d: string }) {
 // en azul y el verde/rojo quedan para plata a favor o en contra.
 type Area = { nombre: string; color: string; claro: string };
 export const AREAS = {
+  diario: { nombre: 'Cuadernos del día', color: '#D4537E', claro: '#ED93B1' },
   produccion: { nombre: 'Producción', color: '#378ADD', claro: '#85B7EB' },
   personal: { nombre: 'Personal', color: '#1D9E75', claro: '#5DCAA5' },
   compras: { nombre: 'Compras', color: '#BA7517', claro: '#EF9F27' },
@@ -44,6 +45,8 @@ const RUTAS_AREA: [string, ClaveArea][] = [
   ['/plantillas', 'produccion'],
   ['/catalogo', 'produccion'],
   ['/cortes', 'produccion'],
+  ['/cuaderno', 'diario'],
+  ['/caja/diario', 'diario'],
   ['/asistencia', 'produccion'],
   ['/operarios', 'personal'],
   ['/anticipos', 'personal'],
@@ -123,6 +126,8 @@ type ItemDef = { a: string; area?: ClaveArea; badge?: string; icono: ReactNode; 
 const MENU: ItemDef[] = [
   { a: '/', icono: <Icono d="M3 11l9-7 9 7M5 10v9h14v-9" />, texto: 'Inicio', acceso: null },
   { a: '/guia', icono: <Icono d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" />, texto: 'Cómo se usa', acceso: null },
+  { a: '/cuaderno', area: 'diario', icono: <Icono d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM6 3v18M9 8h6M9 12h6M9 16h4" />, texto: 'Cuaderno de operaciones', acceso: 'cuaderno' },
+  { a: '/caja/diario', area: 'diario', icono: <Icono d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6zM6 3v18M12 7v10M14.5 9c0-1-1.1-1.6-2.5-1.6S9.5 8 9.5 9s1.1 1.4 2.5 1.6 2.5.7 2.5 1.7-1.1 1.7-2.5 1.7-2.5-.6-2.5-1.6" />, texto: 'Cuaderno de gastos', acceso: 'caja' },
   { a: '/costos', area: 'costos', icono: <Icono d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3" />, texto: 'Costos de producción', acceso: 'costos' },
   { a: '/productos', area: 'costos', icono: <Icono d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />, texto: 'Catálogo de productos', acceso: 'productos' },
   { a: '/compras', area: 'compras', icono: <Icono d="M5 7h14l-1.5 9h-11zM9 7V5h6v2M9 20h.01M15 20h.01" />, texto: 'Compras y proveedores', acceso: 'compras' },

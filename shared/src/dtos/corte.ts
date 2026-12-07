@@ -15,7 +15,8 @@ export interface AsignacionDTO {
   tarifaEfectiva: number; // centavos = ct + diferencial
   total: number; // centavos = cantidad × tarifaEfectiva
   tallas: number[]; // tallas que hizo ([] = sin marcar)
-  fecha: string | null; // solo empaque: 'aaaa-mm-dd' en que lo hizo (se gana ese día)
+  fecha: string | null; // 'aaaa-mm-dd': día anotado en el cuaderno, o el del empaque
+  turno: 'dia' | 'noche' | null; // null = cargada desde el corte; día/noche = del cuaderno
 }
 
 export interface CorteOperacionDTO {

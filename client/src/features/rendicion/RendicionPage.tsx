@@ -164,6 +164,19 @@ function Detalle({ data, nombreMes }: { data: RendicionDTO; nombreMes: string })
         </>
       )}
 
+      {/* Turno noche: CT + extra, se gana en la fecha de cada noche (PLAN_CUADERNO_DIARIO) */}
+      {data.turnoNoche.length > 0 && (
+        <>
+          <h2 className="mt-6 mb-2 flex justify-between text-sm font-semibold text-gray-700">
+            <span>
+              🌙 Turno noche ({data.turnoNoche.length} corte{data.turnoNoche.length === 1 ? '' : 's'})
+            </span>
+            <span className="mono">Bs {formatBs(ganadoDe(data, 'turno_noche'))}</span>
+          </h2>
+          <ListaCortes cortes={data.turnoNoche} vacio="" deEmpaque />
+        </>
+      )}
+
       {/* Servicio de corte interno: cada trabajo en su línea */}
       {data.servicioCorte.length > 0 && (
         <>

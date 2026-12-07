@@ -214,12 +214,14 @@ export function ComprasTab() {
   );
 }
 
-function ModalCompra({
+export function ModalCompra({
   insumoInicial,
+  fechaInicial,
   recepcion,
   onCerrar,
 }: {
   insumoInicial: string;
+  fechaInicial?: string; // el día del cuaderno de gastos
   recepcion?: RecepcionDTO; // completar lo recibido en el almacén con su precio
   onCerrar: () => void;
 }) {
@@ -227,7 +229,7 @@ function ModalCompra({
   const crear = useCrearCompra();
   const [v, setV] = useState({
     insumoId: insumoInicial,
-    fecha: recepcion?.fecha ?? hoyLocalISO(),
+    fecha: recepcion?.fecha ?? fechaInicial ?? hoyLocalISO(),
     tienda: recepcion?.proveedor ?? '',
     origen: 'tienda' as OrigenCompra,
     ciudad: '',

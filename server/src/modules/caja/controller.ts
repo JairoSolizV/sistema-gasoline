@@ -17,6 +17,14 @@ const id = (req: Request) => String(req.params.id);
 const eliminado = (res: Response) => res.json({ data: { eliminado: true } });
 
 export const cajaController = {
+  async semana(_req: Request, res: Response) {
+    const { fecha } = res.locals.query as { fecha: string };
+    res.json({ data: await cajaService.semana(fecha) });
+  },
+  async dia(_req: Request, res: Response) {
+    const { fecha } = res.locals.query as { fecha: string };
+    res.json({ data: await cajaService.dia(fecha) });
+  },
   async mes(_req: Request, res: Response) {
     const { anio, mes } = res.locals.query as { anio: number; mes: number };
     res.json({ data: await cajaService.mes(anio, mes) });

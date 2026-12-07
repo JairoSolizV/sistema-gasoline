@@ -3,6 +3,7 @@ import type { MaquinaHilos } from '../requerimiento.js';
 export interface ConfiguracionDTO {
   topeAnticipoAdvertencia: number; // centavos
   diferencialMaestroExterno: number; // centavos
+  extraNoche: number; // centavos por pieza del turno noche (docs/PLAN_CUADERNO_DIARIO.md)
   nombreTaller: string | null;
   // Servicio de corte interno: predeterminados en centavos (ver CLAVES_TARIFA_CORTE)
   tarifaBusqueda: number; // por prenda, al buscador del modelo

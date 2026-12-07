@@ -6,6 +6,7 @@ export interface CategoriaCajaDTO {
   nombre: string;
   tipo: 'ingreso' | 'egreso';
   clave: string | null; // la usa el sistema: no se desactiva
+  familia: boolean; // gasto de la casa: va aparte en la hoja semanal, no es costo del taller
   activo: boolean;
 }
 
@@ -44,4 +45,53 @@ export interface CajaMesDTO {
   porCategoria: { categoria: { id: string; nombre: string }; tipo: 'ingreso' | 'egreso'; monto: number }[];
   movimientos: MovimientoCajaDTO[]; // del mes, más reciente primero
   categorias: CategoriaCajaDTO[];
+}
+
+// ── Hoja semanal de gastos (docs/PLAN_CUADERNO_DIARIO.md §3) ─────────────────
+
+export type SeccionGastos =
+  | 'compras'
+  | 'taller'
+  | 'servicios_basicos'
+  | 'maquinas'
+  | 'alimentacion'
+  | 'operarios'
+  | 'familia';
+
+export interface LineaGastoDTO {
+  fecha: string; // 'aaaa-mm-dd'
+  descripcion: string;
+  categoria: string | null;
+  caja: 'efectivo' | 'banco' | 'dolares' | null; // null = a crédito (no salió plata)
+  origen: MovimientoCajaDTO['origen']; // de dónde viene (manual se borra desde el cuaderno; compra, desde Compras)
+  origenId: string;
+  montoBs: number; // centavos
+}
+
+export interface SeccionGastosDTO {
+  seccion: SeccionGastos;
+  titulo: string;
+  familia: boolean; // la de la familia: no es costo del taller
+  lineas: LineaGastoDTO[]; // por fecha
+  total: number; // lo que salió de la caja (sin las compras a crédito)
+  credito: number; // compras a crédito de la semana (solo en Compras)
+}
+
+export interface HojaGastosSemanaDTO {
+  lunes: string;
+  hasta: string; // último día mostrado (sábado, o domingo si tuvo gastos)
+  secciones: SeccionGastosDTO[]; // siempre todas, en orden
+  totalTaller: number; // lo que salió de la caja para el taller
+  totalFamilia: number; // lo de la familia (aparte, no se suman)
+  ingresos: number; // lo que entró en la semana (cobros, aportes…), informativo
+}
+
+/** Cuaderno diario de gastos (docs/PLAN_CUADERNO_DIARIO.md §3b): lo gastado en
+ *  un día, por sección, y las categorías para anotar rápido. */
+export interface CuadernoGastosDiaDTO {
+  fecha: string;
+  secciones: SeccionGastosDTO[]; // siempre todas, en orden
+  totalTaller: number;
+  totalFamilia: number;
+  categorias: { id: string; nombre: string; seccion: SeccionGastos }[]; // gastos activos para anotar a mano
 }

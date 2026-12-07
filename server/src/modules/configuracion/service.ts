@@ -18,6 +18,7 @@ function aDTO(c: Configuracion): ConfiguracionDTO {
   return {
     topeAnticipoAdvertencia: c.topeAnticipoAdvertencia,
     diferencialMaestroExterno: c.diferencialMaestroExterno,
+    extraNoche: c.extraNoche,
     nombreTaller: c.nombreTaller,
     tarifaBusqueda: c.tarifaBusqueda,
     tarifaMoldeNuevo: c.tarifaMoldeNuevo,
@@ -48,6 +49,7 @@ export const configuracionService = {
       ...(input.diferencialMaestroExterno !== undefined
         ? { diferencialMaestroExterno: input.diferencialMaestroExterno }
         : {}),
+      ...(input.extraNoche !== undefined ? { extraNoche: input.extraNoche } : {}),
       ...(input.nombreTaller !== undefined ? { nombreTaller: input.nombreTaller } : {}),
       ...(input.margenVenta !== undefined ? { margenVenta: input.margenVenta } : {}),
       ...(input.prendasMesCostoFijo !== undefined

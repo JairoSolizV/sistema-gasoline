@@ -8,19 +8,38 @@ export function rangoMesUTC(anio: number, mes: number) {
   return { inicio: new Date(Date.UTC(anio, mes - 1, 1)), fin: new Date(Date.UTC(anio, mes, 1)) };
 }
 
-/** Asignaciones ganadas en el mes. Costura: corte cerrado con fechaCierre en el
- *  mes. Empaque: su `fecha` en el mes (aunque el corte siga abierto); el
- *  empaque viejo sin fecha se sigue ganando al cerrar el corte. */
+/** Asignaciones ganadas en el mes. Costura (de día o cargada en el corte):
+ *  corte cerrado con fechaCierre en el mes. Empaque: su `fecha` en el mes
+ *  (aunque el corte siga abierto); el empaque viejo sin fecha se sigue ganando
+ *  al cerrar el corte. Turno noche (costura o empaque): la fecha de esa noche
+ *  (docs/PLAN_CUADERNO_DIARIO.md). */
 export function whereGanadoDelMes(anio: number, mes: number): Prisma.AsignacionWhereInput {
   const { inicio, fin } = rangoMesUTC(anio, mes);
   const cerradoEnElMes = { estado: 'cerrado' as const, fechaCierre: { gte: inicio, lt: fin } };
+  const deDia = { OR: [{ turno: null }, { turno: 'dia' as const }] };
   return {
     OR: [
-      { corteOperacion: { esEmpaque: false, corte: cerradoEnElMes } },
+      { AND: [deDia, { corteOperacion: { esEmpaque: false, corte: cerradoEnElMes } }] },
       { fecha: null, corteOperacion: { esEmpaque: true, corte: cerradoEnElMes } },
-      { fecha: { gte: inicio, lt: fin }, corteOperacion: { esEmpaque: true } },
+      { AND: [deDia, { fecha: { gte: inicio, lt: fin }, corteOperacion: { esEmpaque: true } }] },
+      { turno: 'noche', fecha: { gte: inicio, lt: fin } },
     ],
   };
+}
+
+/** Cuenta en la que se gana una asignación y la fecha que la ubica en una
+ *  semana (el repo ya filtró por mes). */
+export function cuentaDeAsignacion(a: {
+  turno: 'dia' | 'noche' | null;
+  fecha: Date | null;
+  corteOperacion: { esEmpaque: boolean; corte: { fechaCierre: Date | null } };
+}): { cuenta: 'operaciones' | 'empaque' | 'turno_noche'; fecha: Date } {
+  if (a.turno === 'noche') return { cuenta: 'turno_noche', fecha: a.fecha! };
+  if (a.corteOperacion.esEmpaque) {
+    return { cuenta: 'empaque', fecha: a.fecha ?? a.corteOperacion.corte.fechaCierre! };
+  }
+  // costura: al cerrar el corte, aunque el cuaderno diga qué día se hizo
+  return { cuenta: 'operaciones', fecha: a.corteOperacion.corte.fechaCierre! };
 }
 
 /** Clave del saldo de un operario en una cuenta (los saldos son por cuenta). */
@@ -46,6 +65,7 @@ export const liquidacionRepository = {
         operarioId: true,
         total: true,
         fecha: true,
+        turno: true,
         corteOperacion: {
           select: { corteId: true, esEmpaque: true, corte: { select: { fechaCierre: true } } },
         },

@@ -19,7 +19,8 @@ import { BotonImprimir } from '../../components/Imprimir';
 /** Qué se gana en cada cuenta y cuándo (docs/PLAN_CUENTAS_SEPARADAS.md §2). */
 const REGLA_CUENTA: Record<Cuenta, string> = {
   operaciones: 'operaciones de costura de los cortes cerrados en el mes (por fecha de cierre)',
-  empaque: 'operaciones de empaque de los cortes cerrados en el mes (por fecha de cierre)',
+  turno_noche: 'lo anotado de noche en el cuaderno diario: CT + extra por pieza (por la fecha de cada noche)',
+  empaque: 'operaciones de empaque (por el día en que se hizo; las viejas sin fecha, al cerrar el corte)',
   servicio_corte: 'búsqueda, trazado, doblado, corte y clasificación (por la fecha de cada trabajo)',
   moldes: 'moldes nuevos y modificaciones (por la fecha del pago)',
   sueldo: 'sueldo semanal de los ayudantes según la asistencia (por día)',

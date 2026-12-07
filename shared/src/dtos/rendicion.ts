@@ -20,7 +20,8 @@ export interface RendicionOperacionDTO {
   esMaestroExterno: boolean;
   tarifaEfectiva: number; // centavos
   total: number; // centavos = cantidad × tarifaEfectiva
-  fecha: string | null; // solo empaque: día en que lo hizo (se gana ese día)
+  fecha: string | null; // día anotado en el cuaderno o del empaque (empaque y noche se ganan ese día)
+  turno: 'dia' | 'noche' | null; // null = cargada desde el corte
 }
 
 export interface RendicionCorteDTO {
@@ -122,7 +123,8 @@ export interface RendicionDTO {
   cuentas: RendicionCuentaDTO[]; // solo las cuentas con movimiento o saldo; nunca se suman entre sí
   sueldo: RendicionSueldoDTO | null; // solo si tuvo asistencia en el mes (ayudantes)
   cortes: RendicionCorteDTO[]; // costura (sin las operaciones de empaque)
-  empaque: RendicionCorteDTO[]; // solo operaciones de empaque
+  empaque: RendicionCorteDTO[]; // solo operaciones de empaque (de día o cargadas en el corte)
+  turnoNoche: RendicionCorteDTO[]; // lo anotado de noche: cuenta Turno noche, por fecha
   servicioCorte: RendicionTrabajoCorteDTO[];
   moldes: RendicionMoldeDTO[];
   envios: RendicionEnvioDTO[]; // serigrafía, láser, bordado y lavandería (proveedores externos)

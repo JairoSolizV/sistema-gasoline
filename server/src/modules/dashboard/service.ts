@@ -47,6 +47,7 @@ export const dashboardService = {
           PROCESOS_OBLIGATORIOS.some((p) => !c.trabajos.some((t) => t.proceso === p)),
       ).length,
       moldes: null,
+      turno_noche: null, // se gana cada noche, no depende de cerrar el corte
       sueldo: null,
       ...conEnvios,
     } as Record<Cuenta, number | null>;

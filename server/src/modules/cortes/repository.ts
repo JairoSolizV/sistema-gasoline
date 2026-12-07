@@ -299,7 +299,8 @@ export const cortesRepository = {
     estado: EstadoCorteOp,
   ) {
     return prisma.$transaction(async (tx) => {
-      await tx.asignacion.deleteMany({ where: { corteOperacionId } });
+      // solo las filas cargadas en el corte: las del cuaderno diario se quedan
+      await tx.asignacion.deleteMany({ where: { corteOperacionId, turno: null } });
       if (asignaciones.length > 0) {
         await tx.asignacion.createMany({
           data: asignaciones.map((a) => ({ ...a, corteOperacionId })),

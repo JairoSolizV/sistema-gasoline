@@ -149,3 +149,6 @@ Confirmado por el dueño (§8):
   moldes, servicio de corte, operaciones, serigrafía, láser, bordado, lavandería, empaque y sueldo de
   ayudantes; etiquetas "Servicio de …". Inicio y Operarios con filas en franjas alternas y columnas
   ajustadas; impresión en oficio de Inicio, Costos fijos, Liquidación y Rendición. 376 tests en verde.
+- **2026-12-07**: nueva cuenta **Turno noche** (`turno_noche`, entre operaciones y serigrafía): lo cosido
+  de noche anotado en el cuaderno diario, a CT + extra por pieza, ganado en la fecha de esa noche
+  (`docs/PLAN_CUADERNO_DIARIO.md`). Sigue las mismas reglas: saldo y arrastre propios, no se compensa.

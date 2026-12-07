@@ -55,3 +55,7 @@ transferencia) y `ArqueoCaja`.
   compras de costos fijos (anticipos y cuota del banco: efectivo por defecto, se cambian desde la caja).
   Compras editables (tienda, corte, contado/crédito, caja) para marcar a crédito las ya cargadas.
   Verificado en el navegador con datos de prueba (luego borrados). 390 tests en verde (`tests/caja.test.ts`).
+- **2026-12-07**: categorías de gasto con marca **familia** (gastos de la casa: cuenta aparte, no son
+  costo del taller) y **hoja semanal de gastos** vertical por secciones (`GET /caja/semana`); ver
+  `docs/PLAN_CUADERNO_DIARIO.md` §3. «Retiros para la casa» queda marcada; se agrega «Alimentación de la
+  familia».

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   aCentavos,
   bsAUsd,
@@ -91,6 +92,12 @@ export function CajaPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link to="/caja/diario" className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">
+            📒 Cuaderno de gastos
+          </Link>
+          <Link to="/caja/semana" className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">
+            🧾 Hoja semanal de gastos
+          </Link>
           <button onClick={() => setModal({ tipo: 'categorias' })} className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">
             Categorías
           </button>
@@ -620,7 +627,7 @@ function ModalInicio({ caja, actual, onCerrar }: { caja: Caja; actual: ResumenCa
 
 function ModalCategorias({ categorias, onCerrar }: { categorias: CategoriaCajaDTO[]; onCerrar: () => void }) {
   const mutar = useMutacionCaja();
-  const [nueva, setNueva] = useState({ nombre: '', tipo: 'egreso' as 'ingreso' | 'egreso' });
+  const [nueva, setNueva] = useState({ nombre: '', tipo: 'egreso' as 'ingreso' | 'egreso', familia: false });
   const [editando, setEditando] = useState<{ id: string; nombre: string } | null>(null);
   const error = mutar.error != null ? mensaje(mutar.error) : null;
   const grupo = (tipo: 'ingreso' | 'egreso', titulo: string) => (
@@ -644,9 +651,19 @@ function ModalCategorias({ categorias, onCerrar }: { categorias: CategoriaCajaDT
               <span>
                 {c.nombre}
                 {c.clave && <span className="ml-1 text-[10px] text-gray-400">(la usa el sistema)</span>}
+                {c.familia && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-semibold text-amber-800">familia</span>}
               </span>
             )}
             <span className="flex gap-3 text-xs font-medium">
+              {tipo === 'egreso' && editando?.id !== c.id && (!c.clave || c.clave === 'comida' || c.clave === 'retiros') && (
+                <button
+                  onClick={() => mutar.mutate({ tipo: 'editarCategoria', id: c.id, input: { familia: !c.familia } })}
+                  title={c.familia ? 'Pasar a gastos del taller' : 'Es un gasto de la familia, no del taller'}
+                  className="text-gray-600 hover:underline"
+                >
+                  {c.familia ? 'Es del taller' : 'Es de familia'}
+                </button>
+              )}
               {editando?.id === c.id ? (
                 <button onClick={() => mutar.mutate({ tipo: 'editarCategoria', id: c.id, input: { nombre: editando.nombre } }, { onSuccess: () => setEditando(null) })} className="text-acento">
                   Guardar
@@ -679,8 +696,20 @@ function ModalCategorias({ categorias, onCerrar }: { categorias: CategoriaCajaDT
           <option value="egreso">gasto</option>
           <option value="ingreso">ingreso</option>
         </select>
+        {nueva.tipo === 'egreso' && (
+          <label className="flex items-center gap-1 text-xs whitespace-nowrap text-gray-600" title="Gasto de la casa: va aparte en la hoja semanal y no es costo del taller">
+            <input type="checkbox" checked={nueva.familia} onChange={(e) => setNueva({ ...nueva, familia: e.target.checked })} />
+            familia
+          </label>
+        )}
         <button
-          onClick={() => nueva.nombre.trim() && mutar.mutate({ tipo: 'crearCategoria', input: nueva }, { onSuccess: () => setNueva({ ...nueva, nombre: '' }) })}
+          onClick={() =>
+            nueva.nombre.trim() &&
+            mutar.mutate(
+              { tipo: 'crearCategoria', input: { ...nueva, familia: nueva.tipo === 'egreso' && nueva.familia } },
+              { onSuccess: () => setNueva({ ...nueva, nombre: '' }) },
+            )
+          }
           className="rounded-lg bg-acento px-3 text-sm font-semibold whitespace-nowrap text-white"
         >
           Agregar

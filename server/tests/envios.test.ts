@@ -216,6 +216,7 @@ describe('se gana al devolver, en la cuenta del servicio', () => {
       'moldes',
       'servicio_corte',
       'operaciones',
+      'turno_noche',
       'serigrafia',
       'laser',
       'bordado',

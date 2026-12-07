@@ -43,6 +43,27 @@ function CeldaOperario({ a }: { a: CorteOperacionDTO['asignaciones'][number] | u
   );
 }
 
+/** Una columna por operario: lo anotado en varios días del cuaderno diario (o
+ *  de día y de noche) se suma en su columna (máximo 4 operarios distintos). */
+function porOperario(op: CorteOperacionDTO): CorteOperacionDTO['asignaciones'] {
+  const m = new Map<string, CorteOperacionDTO['asignaciones'][number]>();
+  for (const a of op.asignaciones) {
+    const previo = m.get(a.operarioId);
+    m.set(
+      a.operarioId,
+      previo
+        ? {
+            ...previo,
+            cantidad: previo.cantidad + a.cantidad,
+            total: previo.total + a.total,
+            esMaestroExterno: previo.esMaestroExterno || a.esMaestroExterno,
+          }
+        : a,
+    );
+  }
+  return [...m.values()].sort((x, y) => y.cantidad - x.cantidad);
+}
+
 /** Saldo = prendas que faltan costurar de la operación; 0 = completa. */
 function Saldo({ op }: { op: CorteOperacionDTO }) {
   if (op.diferencia === 0) return <span style={{ color: ESTILO_ESTADO_OP.asignada.color }}>✓</span>;
@@ -205,7 +226,7 @@ export function OperacionesImpresas({
                   </td>
                   <td className="mono text-right">{formatBs(op.ct)}</td>
                   {COLUMNAS_OPERARIO.map((k) => (
-                    <CeldaOperario key={k} a={op.asignaciones[k]} />
+                    <CeldaOperario key={k} a={porOperario(op)[k]} />
                   ))}
                   <td className="border-l border-gray-200 text-right font-semibold">
                     <Saldo op={op} />

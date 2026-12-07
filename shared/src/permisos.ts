@@ -17,6 +17,7 @@ export const SECCIONES = [
   { clave: 'inventario', nombre: 'Inventario', area: 'compras', ruta: '/inventario' },
   { clave: 'cuentasPorPagar', nombre: 'Cuentas por pagar', area: 'compras', ruta: '/cuentas-por-pagar' },
   { clave: 'cortes', nombre: 'Cortes', area: 'produccion', ruta: '/cortes' },
+  { clave: 'cuaderno', nombre: 'Cuaderno diario y rendimiento', area: 'produccion', ruta: '/cuaderno' },
   { clave: 'modelos', nombre: 'Modelos', area: 'produccion', ruta: '/modelos' },
   { clave: 'plantillas', nombre: 'Plantillas', area: 'produccion', ruta: '/plantillas' },
   { clave: 'catalogo', nombre: 'Catálogo de operaciones', area: 'produccion', ruta: '/catalogo' },

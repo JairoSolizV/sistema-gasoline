@@ -22,7 +22,7 @@ import {
 import { calcularCierreMes, calcularSaldo, semanasDelMes } from '../../domain/saldo.js';
 import { AppError } from '../../middleware/errors.js';
 import { asistenciaFaltante, sueldosDelMes } from '../asistencia/sueldoMes.js';
-import { claveSaldo, liquidacionRepository, mesAnteriorA } from './repository.js';
+import { claveSaldo, cuentaDeAsignacion, liquidacionRepository, mesAnteriorA } from './repository.js';
 
 /** Algo ganado en el mes, con la fecha que lo ubica en una semana. */
 type Movimiento = { operarioId: string; total: number; fecha: Date; corteId?: string };
@@ -45,18 +45,20 @@ async function movimientosDelMes(anio: number, mes: number): Promise<Movimientos
         fecha: e.fechaDevolucion!, // el repo filtra los devueltos
         corteId: e.corteId,
       }));
+  // empaque: el día que se hizo; noche: la fecha de la noche; costura (y
+  // empaque viejo sin fecha): el cierre del corte (el repo ya filtra por mes)
   const deCortes = asignaciones.map((a) => ({
-    esEmpaque: a.corteOperacion.esEmpaque,
+    ...cuentaDeAsignacion(a),
     operarioId: a.operarioId,
     total: a.total,
-    // empaque: el día que se hizo; costura (y empaque viejo sin fecha): el
-    // cierre del corte (el repo ya filtra por mes)
-    fecha: a.fecha ?? a.corteOperacion.corte.fechaCierre!,
     corteId: a.corteOperacion.corteId,
   }));
+  const deCuenta = (c: Cuenta) =>
+    deCortes.filter((m) => m.cuenta === c).map(({ cuenta: _c, ...m }) => m);
   return {
-    operaciones: deCortes.filter((m) => !m.esEmpaque),
-    empaque: deCortes.filter((m) => m.esEmpaque),
+    operaciones: deCuenta('operaciones'),
+    turno_noche: deCuenta('turno_noche'),
+    empaque: deCuenta('empaque'),
     servicio_corte: trabajos,
     moldes: moldes.map((m) => ({ operarioId: m.operarioId, total: m.monto, fecha: m.fecha })),
     sueldo: [...sueldos.values()]

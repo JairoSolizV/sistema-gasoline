@@ -286,8 +286,18 @@ model Asignacion {
   // EMPAQUE (2026-12-03): día en que se hizo; se gana en esa fecha, aparte del
   // cierre del corte (se hace después de lavandería). null en costura.
   fecha            DateTime?      @db.Date
+  // CUADERNO DIARIO (2026-12-07, docs/PLAN_CUADERNO_DIARIO.md): null = cargada
+  // desde el corte; día/noche = anotada en el cuaderno con su fecha. La noche
+  // se gana en su fecha en la cuenta Turno noche (CT + extra por pieza).
+  turno            Turno?
 
   @@index([operarioId])
+  @@index([fecha])
+}
+
+enum Turno {
+  dia
+  noche
 }
 
 model Anticipo {
@@ -346,12 +356,14 @@ enum Cuenta {
   bordado // proveedor externo, por prenda
   serigrafia // proveedor externo, por prenda
   laser // proveedor externo, por prenda
+  turno_noche // operaciones anotadas de noche: CT + extra, en la fecha de la noche
 }
 
 model Configuracion {
   id                        Int     @id @default(1)
   topeAnticipoAdvertencia   Int     @default(200000) // centavos (Bs 2000.00)
   diferencialMaestroExterno Int     @default(10) // centavos (Bs 0.10)
+  extraNoche                Int     @default(10) // centavos por pieza del turno noche (Bs 0.10)
   redondeoDecimales         Int     @default(2)
   nombreTaller              String?
 
@@ -1035,6 +1047,7 @@ model CategoriaCaja {
   clave       String?           @unique
   activo      Boolean           @default(true)
   orden       Int               @default(0)
+  familia     Boolean           @default(false) // gasto de la casa: no es costo del taller (hoja semanal)
   movimientos MovimientoCaja[]
 }
 

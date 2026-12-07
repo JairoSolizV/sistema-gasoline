@@ -7,6 +7,7 @@ import {
   inicioCajaSchema,
   mesQuerySchema,
   movimientoCajaInputSchema,
+  semanaGastosQuerySchema,
 } from '@taller/shared';
 import { validar } from '../../middleware/validate.js';
 import { cajaController } from './controller.js';
@@ -15,6 +16,10 @@ import { cajaController } from './controller.js';
 export const cajaRouter = Router();
 
 cajaRouter.get('/', validar(mesQuerySchema, 'query'), cajaController.mes);
+// hoja semanal de gastos, en vertical (docs/PLAN_CUADERNO_DIARIO.md §3)
+cajaRouter.get('/semana', validar(semanaGastosQuerySchema, 'query'), cajaController.semana);
+// cuaderno diario de gastos: lo de un día (docs/PLAN_CUADERNO_DIARIO.md §3b)
+cajaRouter.get('/dia', validar(semanaGastosQuerySchema, 'query'), cajaController.dia);
 cajaRouter.put('/inicio/:caja', validar(inicioCajaSchema), cajaController.guardarInicio);
 
 cajaRouter.post('/movimientos', validar(movimientoCajaInputSchema), cajaController.crearMovimiento);

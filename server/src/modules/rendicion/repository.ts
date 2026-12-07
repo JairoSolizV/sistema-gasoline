@@ -16,6 +16,7 @@ export const rendicionRepository = {
       where: { operarioId, ...whereGanadoDelMes(anio, mes) },
       select: {
         fecha: true,
+        turno: true,
         cantidad: true,
         esMaestroExterno: true,
         tarifaEfectiva: true,

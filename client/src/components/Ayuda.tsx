@@ -143,6 +143,23 @@ const AYUDAS: Record<string, TextoAyuda> = {
       '"Contar la plata" (arqueo): contás el efectivo y el sistema dice si sobra o falta.',
     ],
   },
+  '/caja/diario': {
+    titulo: 'Cuaderno de gastos',
+    sirve: 'El cuaderno de cada día: lo que se compró y se gastó, del taller y de la familia.',
+    pasos: [
+      'Tocá qué fue (luz, máquinas, comida, familia…), escribí el detalle y el monto, y "Anotar".',
+      'Tela o insumos abre el formulario de compra: entra al inventario y, si es a crédito, a lo que debés.',
+      'Todo queda en la Caja y en la hoja semanal para imprimir.',
+    ],
+  },
+  '/cuaderno': {
+    titulo: 'Cuaderno de operaciones',
+    sirve: 'Lo que hizo cada operario cada día (y de noche). Con esto se arman los cortes.',
+    pasos: [
+      'Elegí operario, corte, operación y piezas, y "Anotar". El turno noche se paga con un extra por pieza.',
+      'En "Rendimiento de la semana" ves cuánto hizo cada uno y cómo avanzó cada corte.',
+    ],
+  },
   '/costos-fijos': {
     titulo: 'Costos fijos',
     sirve: 'Lo que cuesta mantener el taller cada mes aunque no se produzca nada: sueldo de ustedes, luz, agua, comida, máquinas, banco.',

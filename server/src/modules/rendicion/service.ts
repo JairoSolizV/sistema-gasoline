@@ -76,12 +76,14 @@ export const rendicionService = {
 
     // agrupar las operaciones de este operario por corte, en dos secciones:
     // costura y empaque (PLAN_AYUDANTES §6) para que no se mezclen las pagas
+    // ...y el turno noche aparte: es otra cuenta (docs/PLAN_CUADERNO_DIARIO.md)
     const costuraMap = new Map<string, RendicionCorteDTO>();
     const empaqueMap = new Map<string, RendicionCorteDTO>();
+    const nocheMap = new Map<string, RendicionCorteDTO>();
     for (const a of asignaciones) {
       const co = a.corteOperacion;
       const c = co.corte;
-      const cortesMap = co.esEmpaque ? empaqueMap : costuraMap;
+      const cortesMap = a.turno === 'noche' ? nocheMap : co.esEmpaque ? empaqueMap : costuraMap;
       let corte = cortesMap.get(c.id);
       if (!corte) {
         corte = {
@@ -108,6 +110,7 @@ export const rendicionService = {
         tarifaEfectiva: a.tarifaEfectiva,
         total: a.total,
         fecha: a.fecha ? dateADia(a.fecha) : null,
+        turno: a.turno,
       };
       corte.operaciones.push(op);
       corte.totalCorte += a.total;
@@ -116,6 +119,9 @@ export const rendicionService = {
       [...m.values()].sort((x, y) => (x.fechaCierre ?? '').localeCompare(y.fechaCierre ?? ''));
     const cortes = porCierre(costuraMap);
     const empaque = porCierre(empaqueMap);
+    // noche: cada operación en el orden de las noches
+    const turnoNoche = porCierre(nocheMap);
+    for (const c of turnoNoche) c.operaciones.sort((x, y) => (x.fecha ?? '').localeCompare(y.fecha ?? ''));
 
     // sueldo (ayudantes): sus días del mes, que suman exacto el total del mes
     const diasSueldo = sueldoDelOperario.get(operarioId) ?? [];
@@ -168,6 +174,7 @@ export const rendicionService = {
     } else {
       const ganado: Record<Cuenta, number> = {
         operaciones: suma(cortes),
+        turno_noche: suma(turnoNoche),
         empaque: suma(empaque),
         servicio_corte: servicioCorte.reduce((acc, t) => acc + t.total, 0),
         moldes: moldesDTO.reduce((acc, m) => acc + m.monto, 0),
@@ -210,6 +217,7 @@ export const rendicionService = {
       sueldo,
       cortes,
       empaque,
+      turnoNoche,
       servicioCorte,
       moldes: moldesDTO,
       envios: enviosDTO,

@@ -21,6 +21,7 @@ export const editarConfiguracionSchema = z
   .object({
     topeAnticipoAdvertencia: z.number().int().min(0).optional(),
     diferencialMaestroExterno: z.number().int().min(0).optional(),
+    extraNoche: z.number().int().min(0).max(10000).optional(),
     // costos: margen general del precio de venta, centésimas de % (máx. 1000 %)
     margenVenta: z.number().int().min(0).max(100_000).optional(),
     prendasMesCostoFijo: z.number().int().min(1).max(1_000_000).optional(),

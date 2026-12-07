@@ -48,6 +48,14 @@ export const cajaRepository = {
       include: { insumo: { select: { nombre: true } } },
     });
   },
+  /** Compras de insumos a crédito: no sale plata de la caja, pero van en la
+   *  hoja semanal de gastos (docs/PLAN_CUADERNO_DIARIO.md §3). */
+  comprasCredito(fecha: Rango) {
+    return prisma.compraInsumo.findMany({
+      where: { fecha, condicion: 'credito' },
+      include: { insumo: { select: { nombre: true } } },
+    });
+  },
   comprasGasto(fecha: Rango) {
     return prisma.compraGasto.findMany({ where: { fecha }, include: { gasto: { select: { nombre: true, grupo: true } } } });
   },

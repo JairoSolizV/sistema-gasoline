@@ -4,7 +4,9 @@ import type {
   Caja,
   CajaMesDTO,
   CategoriaCajaInput,
+  CuadernoGastosDiaDTO,
   EditarCategoriaCajaInput,
+  HojaGastosSemanaDTO,
   InicioCajaInput,
   MovimientoCajaInput,
   OrigenCaja,
@@ -59,3 +61,12 @@ export function useMutacionCaja() {
       Promise.all([qc.invalidateQueries({ queryKey: ['caja'] }), qc.invalidateQueries({ queryKey: ['configuracion'] })]),
   });
 }
+
+/** Hoja semanal de gastos (lunes a sábado) de la semana del día dado
+ *  (docs/PLAN_CUADERNO_DIARIO.md §3). */
+export const useHojaGastos = (fecha: string) =>
+  useQuery({ queryKey: ['caja', 'semana', fecha], queryFn: () => api<HojaGastosSemanaDTO>(`/caja/semana?fecha=${fecha}`) });
+
+/** Cuaderno diario de gastos: lo de un día (docs/PLAN_CUADERNO_DIARIO.md §3b). */
+export const useGastosDia = (fecha: string) =>
+  useQuery({ queryKey: ['caja', 'dia', fecha], queryFn: () => api<CuadernoGastosDiaDTO>(`/caja/dia?fecha=${fecha}`) });

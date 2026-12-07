@@ -118,6 +118,7 @@ function aDetalleDTO(
       total: a.total,
       tallas: a.tallas,
       fecha: a.fecha ? dateADia(a.fecha) : null,
+      turno: a.turno,
     }));
     return {
       id: op.id,
@@ -532,18 +533,22 @@ export const cortesService = {
     }
     // el empaque se carga también con el corte cerrado (va después de lavandería)
     const corte = await corteParaAsignar(corteId, operacion.esEmpaque);
-    const anteriores = corte.operaciones.find((o) => o.id === corteOperacionId)?.asignaciones ?? [];
+    const todas = corte.operaciones.find((o) => o.id === corteOperacionId)?.asignaciones ?? [];
+    // las anotaciones del CUADERNO DIARIO no se tocan desde el corte (se corrigen
+    // en el cuaderno); acá se reemplazan solo las filas cargadas en el corte
+    const delCuaderno = todas.filter((a) => a.turno != null);
+    const anteriores = todas.filter((a) => a.turno == null);
     // tallas que hizo cada uno (opcionales): del corte, sin repetirse, y la
     // cantidad = prendas de esas tallas
     const errorTallas = validarTallasAsignadas(
-      input.asignaciones,
+      [...delCuaderno, ...input.asignaciones],
       new Map(curvaTallas(tallasDelCorte(corte)).map((t) => [t.talla, t.prendas])),
     );
     if (errorTallas) throw new AppError('VALIDACION', errorTallas, 400);
-    if (!validarMaximoOperarios(input.asignaciones.length)) {
+    const ids = input.asignaciones.map((a) => a.operarioId);
+    if (!validarMaximoOperarios(new Set([...delCuaderno.map((a) => a.operarioId), ...ids]).size)) {
       throw new AppError('VALIDACION', `Máximo ${MAX_OPERARIOS_POR_OPERACION} operarios por operación`, 400);
     }
-    const ids = input.asignaciones.map((a) => a.operarioId);
     if (new Set(ids).size !== ids.length) {
       throw new AppError('VALIDACION', 'No se puede repetir un operario en la misma operación', 400);
     }
@@ -568,7 +573,7 @@ export const cortesService = {
     if (operacion.esEmpaque) await exigirEmpaqueSinMesLiquidado(anteriores, filas);
 
     const { estado } = validarSumaExacta(
-      filas.map((f) => f.cantidad),
+      [...delCuaderno, ...filas].map((f) => f.cantidad),
       operacion.cantidadObjetivo,
     );
     await cortesRepository.reemplazarAsignaciones(corteOperacionId, filas, estado);
@@ -583,6 +588,17 @@ export const cortesService = {
     // un grupo todo de empaque se asigna también con el corte cerrado
     const deEmpaque = operaciones.every((o) => o.esEmpaque);
     const corte = await corteParaAsignar(corteId, deEmpaque);
+    // asignar el grupo entero reemplaza a todos: no se pisa lo anotado en el cuaderno
+    const conCuaderno = corte.operaciones.find(
+      (o) => o.grupo === input.grupo && o.asignaciones.some((a) => a.turno != null),
+    );
+    if (conCuaderno) {
+      throw new AppError(
+        'VALIDACION',
+        `El grupo ya tiene anotaciones del cuaderno diario (${etiquetaOperacion(conCuaderno)}): seguí cargándolo desde el cuaderno`,
+        409,
+      );
+    }
     // hace el grupo entero: todas las tallas del corte son suyas
     const tallas = curvaTallas(tallasDelCorte(corte)).map((t) => t.talla);
     const hoy = diaADate(hoyEnBolivia());
@@ -701,14 +717,17 @@ export const cortesService = {
     }
 
     const ct = input.ct ?? op.ct;
-    if (ct !== op.ct && op.esEmpaque) {
-      // el empaque de un mes ya liquidado no cambia de precio
+    if (ct !== op.ct) {
+      // lo que se gana por fecha (empaque y turno noche) de un mes ya liquidado
+      // no cambia de precio
       const liquidado = await predicadoLiquidado();
-      const cerrada = op.asignaciones.find((a) => a.fecha && liquidado(a.fecha));
+      const cerrada = op.asignaciones.find(
+        (a) => a.fecha && (op.esEmpaque || a.turno === 'noche') && liquidado(a.fecha),
+      );
       if (cerrada) {
         throw new AppError(
           'MES_LIQUIDADO',
-          `No se puede cambiar el CT: hay empaque del ${dateADia(cerrada.fecha!)}, en un mes ya liquidado`,
+          `No se puede cambiar el CT: hay ${op.esEmpaque ? 'empaque' : 'turno noche'} del ${dateADia(cerrada.fecha!)}, en un mes ya liquidado`,
           409,
         );
       }

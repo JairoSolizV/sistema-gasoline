@@ -79,3 +79,5 @@ administradores, recuperar contraseña por correo (la cambia el administrador).
 
 - 2026-11-26: implementado (tablas `Usuario`, `RecepcionInsumo`, `RegistroActividad`; migración
   `20261126100000_usuarios`). Tests en `server/tests/usuarios.test.ts`.
+- 2026-12-07: nueva sección `cuaderno` (Cuaderno diario y rendimiento, área producción); quien la tiene
+  también ve operarios y cortes para elegir en el formulario (`docs/PLAN_CUADERNO_DIARIO.md`).
