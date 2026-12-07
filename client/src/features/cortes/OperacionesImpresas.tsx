@@ -64,9 +64,13 @@ export function OperacionesImpresas({
   corte: CorteDetalleDTO;
   grupos: [string, CorteOperacionDTO[]][];
 }) {
-  const completas = corte.operaciones.filter((o) => o.estado === 'asignada').length;
+  // solo COSTURA: el empaque es un servicio aparte (después de lavandería)
+  const opsCostura = corte.operaciones.filter((o) => !o.esEmpaque);
+  const precioPrenda = opsCostura.reduce((a, o) => a + o.ct, 0);
+  const totalCostura = corte.costoTotalCorte - corte.costoEmpaqueCorte;
+  const completas = opsCostura.filter((o) => o.estado === 'asignada').length;
   // lo que todavía no tiene dueño: prendas del saldo × su CT
-  const faltaAsignar = corte.operaciones.reduce((a, o) => a + Math.max(0, o.diferencia) * o.ct, 0);
+  const faltaAsignar = opsCostura.reduce((a, o) => a + Math.max(0, o.diferencia) * o.ct, 0);
   const abierto = corte.estado === 'abierto';
   const curva = curvaTallas(corte);
 
@@ -79,14 +83,14 @@ export function OperacionesImpresas({
           </div>
           <div className="text-xs">
             Precio por prenda (Σ CT){' '}
-            <span className="mono font-semibold">Bs {formatBs(corte.costoManoObraPrenda)}</span>
+            <span className="mono font-semibold">Bs {formatBs(precioPrenda)}</span>
             <span className="text-gray-500"> · </span>
-            Total del corte <span className="mono font-semibold">Bs {formatBs(corte.costoTotalCorte)}</span>
+            Total de costura <span className="mono font-semibold">Bs {formatBs(totalCostura)}</span>
           </div>
         </div>
         <div className="flex-none text-right">
           <div className="text-xs whitespace-nowrap text-gray-600">
-            {corte.cantidadTotal} prendas · {completas}/{corte.operaciones.length} operaciones completas
+            {corte.cantidadTotal} prendas · {completas}/{opsCostura.length} operaciones completas
           </div>
           {/* curva de tallas (corte + plus), debajo de las prendas */}
           <table className="curva-tallas mt-0.5 ml-auto">
@@ -215,17 +219,17 @@ export function OperacionesImpresas({
         <tfoot>
           <tr className="border-t-2 border-gray-500 font-semibold">
             <td colSpan={4 + COLUMNAS_OPERARIO.length} className="text-right">
-              Total asignado <span className="font-normal text-gray-600">(de Bs {formatBs(corte.costoTotalCorte)})</span>
+              Total asignado <span className="font-normal text-gray-600">(de Bs {formatBs(totalCostura)})</span>
             </td>
             {/* el total ocupa saldo + total: "Bs 4 239.36" no entra en una sola */}
             <td colSpan={2} className="mono text-right">
-              Bs {formatBs(corte.operaciones.reduce((a, o) => a + o.totalOperacion, 0))}
+              Bs {formatBs(opsCostura.reduce((a, o) => a + o.totalOperacion, 0))}
             </td>
           </tr>
           <tr>
             <td colSpan={6 + COLUMNAS_OPERARIO.length} className="text-left text-[10px] text-gray-500">
               Saldo: prendas que faltan · ✓ completa · +N sobran
-              {corte.operaciones.some((o) => o.asignaciones.some((a) => a.esMaestroExterno)) &&
+              {opsCostura.some((o) => o.asignaciones.some((a) => a.esMaestroExterno)) &&
                 ' · m = maestro externo (CT + diferencial)'}
               {' · nombre completo de cada operario en el acumulado de arriba'}
             </td>

@@ -36,6 +36,7 @@ import { CamposTendido, tendidoDesdeCorte, validarTendido } from './CamposTendid
 import { ServicioCorte } from './ServicioCorte';
 import { PasosCorte } from '../../components/PasosCorte';
 import { EnviosServicio } from './EnviosServicio';
+import { SeccionEmpaque } from './SeccionEmpaque';
 import { HojaSurtido, SurtidoLavanderia } from './SurtidoLavanderia';
 import { HojaRequerimiento, RequerimientoInsumos } from './RequerimientoInsumos';
 import { OperacionesImpresas } from './OperacionesImpresas';
@@ -256,8 +257,14 @@ export function CorteDetallePage() {
     return <div className="p-8 text-sm text-error">No se encontró el corte ({String(error)})</div>;
 
   const editable = corte.estado === 'abierto';
-  const asignadas = corte.operaciones.filter((o) => o.estado === 'asignada').length;
-  const totalOps = corte.operaciones.length;
+  // el EMPAQUE es un servicio que se hace después de lavandería: va en su
+  // propia sección, no frena el cierre y se carga aun con el corte cerrado
+  const esGrupoEmpaque = (ops: CorteOperacionDTO[]) => ops.every((o) => o.esEmpaque);
+  const gruposCostura = grupos.filter(([, ops]) => !esGrupoEmpaque(ops));
+  const gruposEmpaque = grupos.filter(([, ops]) => esGrupoEmpaque(ops));
+  const opsCostura = corte.operaciones.filter((o) => !o.esEmpaque);
+  const asignadas = opsCostura.filter((o) => o.estado === 'asignada').length;
+  const totalOps = opsCostura.length;
   const costuraCompleta = totalOps > 0 && asignadas === totalOps;
   const faltaServicio = corte.servicio?.faltantes ?? [];
   const puedeCerrar = editable && costuraCompleta && faltaServicio.length === 0;
@@ -480,7 +487,7 @@ export function CorteDetallePage() {
       )}
       {/* en papel: las operaciones en la 2ª hoja, con el acumulado por operario
           arriba; lo demás (historial, surtido, envíos) en la 3ª */}
-      {corte.estado !== 'borrador' && <OperacionesImpresas corte={corte} grupos={grupos} />}
+      {corte.estado !== 'borrador' && <OperacionesImpresas corte={corte} grupos={gruposCostura} />}
 
       {corte.estado === 'borrador' ? (
         <div className="mt-6 rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
@@ -497,7 +504,7 @@ export function CorteDetallePage() {
             </p>
           )}
           <div className="space-y-4 print:hidden">
-          {grupos.map(([grupo, ops], indiceGrupo) => (
+          {gruposCostura.map(([grupo, ops], indiceGrupo) => (
             <GrupoCorte
               key={grupo}
               corte={corte}
@@ -552,6 +559,43 @@ export function CorteDetallePage() {
 
           <SurtidoLavanderia corte={corte} onImprimir={imprimirHoja('surtido')} />
           <EnviosServicio corte={corte} />
+
+          {gruposEmpaque.length > 0 && (
+            <SeccionEmpaque corte={corte}>
+              {gruposEmpaque.map(([grupo, ops], i) => (
+                <GrupoCorte
+                  key={grupo}
+                  corte={corte}
+                  grupo={grupo}
+                  indiceGrupo={gruposCostura.length + i}
+                  ops={ops}
+                  operarios={operarios ?? []}
+                  editable={editable}
+                  // se hace después de lavandería: con el corte cerrado se sigue cargando
+                  asignarCerrado={corte.estado === 'cerrado' && !corte.historico}
+                  plegado={plegados[grupo] ?? false}
+                  onPlegar={() => setPlegados((p) => ({ ...p, [grupo]: !(p[grupo] ?? false) }))}
+                  onAsignarGrupo={(operarioId) =>
+                    asignarGrupo.mutate({
+                      corteId: corte.id,
+                      input: { grupo, operarioId, esMaestroExterno: false },
+                    })
+                  }
+                  onReordenar={(idsGrupo) =>
+                    reordenar.mutate({
+                      corteId: corte.id,
+                      operacionIds: grupos.flatMap(([g, os]) =>
+                        g === grupo ? idsGrupo : os.map((o) => o.id),
+                      ),
+                    })
+                  }
+                  onEditar={(op) => setModalOp({ tipo: 'editar', operacion: op })}
+                  onQuitar={(op) => setModalOp({ tipo: 'quitar', operacion: op })}
+                  onAgregar={() => setModalOp({ tipo: 'agregar', grupo })}
+                />
+              ))}
+            </SeccionEmpaque>
+          )}
         </div>
       )}
 
@@ -606,6 +650,8 @@ export function CorteDetallePage() {
 /** Lo que cobra cada operario por la costura de este corte. */
 function TotalPorOperario({ corte }: { corte: CorteDetalleDTO }) {
   const totalAsignado = corte.totalesPorOperario.reduce((a, t) => a + t.total, 0);
+  // solo costura: el empaque se cobra aparte, en su fecha
+  const costura = corte.costoTotalCorte - corte.costoEmpaqueCorte;
   const maxPago = Math.max(1, ...corte.totalesPorOperario.map((t) => t.total));
 
   return (
@@ -620,8 +666,8 @@ function TotalPorOperario({ corte }: { corte: CorteDetalleDTO }) {
         </span>
         <span className="text-xs text-gray-500">
           asignado <span className="mono font-semibold">Bs {formatBs(totalAsignado)}</span> de{' '}
-          <span className="mono font-semibold">Bs {formatBs(corte.costoTotalCorte)}</span>
-          {totalAsignado === corte.costoTotalCorte && (
+          <span className="mono font-semibold">Bs {formatBs(costura)}</span>
+          {totalAsignado === costura && (
             <span className="ml-1 font-semibold text-ok">✓ cuadra</span>
           )}
         </span>

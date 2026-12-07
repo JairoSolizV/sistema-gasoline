@@ -119,9 +119,14 @@ Liquidacion      + ganadoEmpaque Int, + ganadoSueldo Int   // desglose persistid
 ## 7. Cuándo se gana cada cosa
 
 - **Sueldo:** en el **día trabajado** (por fecha de asistencia).
-- **Costura y empaque:** como hoy, al **cerrar el corte** (`fechaCierre`). Ojo: el ayudante que hizo
-  empaque en horario deja de cobrar esas horas de sueldo **ese día**, pero cobra las operaciones cuando
-  se cierra el corte (puede ser otra semana).
+- **Costura:** como hoy, al **cerrar el corte** (`fechaCierre`).
+- **Empaque** (cambio del 2026-12-03): es un **servicio** que se hace cuando las prendas **vuelven de
+  lavandería**, así que **no frena el cierre del corte** (el corte se cierra solo con la costura) y se
+  asigna aunque el corte ya esté cerrado. Cada asignación de empaque guarda su **fecha** (el día en que
+  se hizo) y se gana **en esa fecha**. Si hay prendas en lavandería sin devolver, la pantalla avisa pero
+  deja cargar. Una asignación de empaque de un mes ya liquidado no se puede cambiar ni agregar en ese
+  mes. Las asignaciones viejas sin fecha (antes del cambio) se siguen ganando por `fechaCierre`.
+  Ojo: el ayudante que hizo empaque en horario deja de cobrar esas horas de sueldo **ese día**.
 - **Servicio de corte y moldes:** sin cambios (fecha del trabajo).
 
 ## 8. Orden de construcción (rebanadas, cada una con sus tests)
@@ -181,3 +186,12 @@ Liquidacion      + ganadoEmpaque Int, + ganadoSueldo Int   // desglose persistid
   días sin marcar hasta hoy. **Liquidación**: columnas Sueldo · Costura · Empaque · Servicio de corte ·
   Moldes. Verificado en navegador: 16 días completos + 1 falta + 1 día con 5 h 20 min descontados →
   Bs 1093.83. Migración `20261022120000_liquidacion_sueldo_empaque`. 331 tests en verde.
+- **2026-12-03 — Empaque como servicio, en su fecha.** Pedido del dueño: el empaque es un servicio como
+  lavandería o bordado y se hace después de que vuelve la lavandería. `Asignacion.fecha` (solo empaque;
+  migración `20261203110000_empaque_con_fecha`). El cierre del corte solo exige las operaciones de
+  costura; el empaque se asigna con el corte abierto o cerrado (no histórico) y se gana en su `fecha`
+  (las asignaciones sin fecha siguen por `fechaCierre`). No se puede cambiar el CT ni la marca de
+  empaque de una operación con asignaciones en un mes liquidado. Corte: sección **Empaque** aparte,
+  después de los servicios externos, con aviso de prendas en lavandería sin devolver y fecha por fila;
+  la hoja de operaciones impresa y el acumulado por operario son **solo de costura**. Ficha de costo:
+  Empaque pasa al grupo **Servicios**. Rendición: el empaque muestra su fecha. 473 tests en verde.

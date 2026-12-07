@@ -8,6 +8,21 @@ export function rangoMesUTC(anio: number, mes: number) {
   return { inicio: new Date(Date.UTC(anio, mes - 1, 1)), fin: new Date(Date.UTC(anio, mes, 1)) };
 }
 
+/** Asignaciones ganadas en el mes. Costura: corte cerrado con fechaCierre en el
+ *  mes. Empaque: su `fecha` en el mes (aunque el corte siga abierto); el
+ *  empaque viejo sin fecha se sigue ganando al cerrar el corte. */
+export function whereGanadoDelMes(anio: number, mes: number): Prisma.AsignacionWhereInput {
+  const { inicio, fin } = rangoMesUTC(anio, mes);
+  const cerradoEnElMes = { estado: 'cerrado' as const, fechaCierre: { gte: inicio, lt: fin } };
+  return {
+    OR: [
+      { corteOperacion: { esEmpaque: false, corte: cerradoEnElMes } },
+      { fecha: null, corteOperacion: { esEmpaque: true, corte: cerradoEnElMes } },
+      { fecha: { gte: inicio, lt: fin }, corteOperacion: { esEmpaque: true } },
+    ],
+  };
+}
+
 /** Clave del saldo de un operario en una cuenta (los saldos son por cuenta). */
 export const claveSaldo = (operarioId: string, cuenta: Cuenta) => `${operarioId}:${cuenta}`;
 
@@ -21,19 +36,16 @@ export const liquidacionRepository = {
     return prisma.operario.findMany({ orderBy: { nombre: 'asc' } });
   },
 
-  /** Asignaciones de cortes CERRADOS con fechaCierre en el mes, con su operario
-   *  y la fecha de cierre del corte (para el ganado por operario y por semana). */
+  /** Lo ganado por operaciones en el mes: la COSTURA de cortes cerrados con
+   *  fechaCierre en el mes, y el EMPAQUE por su propia fecha (se hace después
+   *  de lavandería, aparte del cierre; 2026-12-03). */
   asignacionesGanadoDelMes(anio: number, mes: number) {
-    const { inicio, fin } = rangoMesUTC(anio, mes);
     return prisma.asignacion.findMany({
-      where: {
-        corteOperacion: {
-          corte: { estado: 'cerrado', fechaCierre: { gte: inicio, lt: fin } },
-        },
-      },
+      where: whereGanadoDelMes(anio, mes),
       select: {
         operarioId: true,
         total: true,
+        fecha: true,
         corteOperacion: {
           select: { corteId: true, esEmpaque: true, corte: { select: { fechaCierre: true } } },
         },

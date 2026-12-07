@@ -54,7 +54,7 @@ Por versión de modelo, costo **por prenda**:
 | Hilos | precio del cono ÷ prendas que rinde (tabla) |
 | Cierres, botones, remaches, cuero, etiquetas, bolsa | cantidad por prenda × precio unitario |
 | Mano de obra (costura) | Σ CT de la versión (automático) |
-| Empaque | Σ CT de empaque (automático) |
+| Empaque (grupo Servicios, desde 2026-12-03) | Σ CT de empaque (automático) |
 | Servicio de corte | tarifas vigentes de Configuración (automático) |
 | Lavandería / bordado | precio del proveedor elegido (o el más barato) |
 | Logística | saco/yute, flete, pasajes y viáticos **prorrateados** por prendas del envío |

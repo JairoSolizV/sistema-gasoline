@@ -20,6 +20,7 @@ export interface RendicionOperacionDTO {
   esMaestroExterno: boolean;
   tarifaEfectiva: number; // centavos
   total: number; // centavos = cantidad × tarifaEfectiva
+  fecha: string | null; // solo empaque: día en que lo hizo (se gana ese día)
 }
 
 export interface RendicionCorteDTO {

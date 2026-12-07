@@ -15,6 +15,7 @@ export interface AsignacionDTO {
   tarifaEfectiva: number; // centavos = ct + diferencial
   total: number; // centavos = cantidad × tarifaEfectiva
   tallas: number[]; // tallas que hizo ([] = sin marcar)
+  fecha: string | null; // solo empaque: 'aaaa-mm-dd' en que lo hizo (se gana ese día)
 }
 
 export interface CorteOperacionDTO {
@@ -182,7 +183,7 @@ export interface CorteDetalleDTO {
   surtidoColores: string[];
   tallasEspeciales: number[];
   operaciones: CorteOperacionDTO[];
-  totalesPorOperario: TotalPorOperarioDTO[];
+  totalesPorOperario: TotalPorOperarioDTO[]; // solo COSTURA (el empaque se gana aparte, en su fecha)
   cambios: CorteCambioDTO[]; // historial de cambios respecto del modelo, más reciente primero
   estimado: EstimadoDuracionDTO;
 }

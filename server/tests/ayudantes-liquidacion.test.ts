@@ -1,5 +1,5 @@
 // Rebanada 4 de ayudantes (docs/PLAN_AYUDANTES.md §5-§7): el sueldo (por fecha
-// de asistencia) y el empaque (por fechaCierre) entran a la liquidación y a la
+// de asistencia) y el empaque (por su fecha) entran a la liquidación y a la
 // rendición, cada uno en su cuenta (PLAN_CUENTAS_SEPARADAS.md); el cierre de mes
 // exige la asistencia completa. Usa marzo de 2032 (el 1.º es lunes) para no cruzarse con otros tests.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -93,10 +93,11 @@ beforeAll(async () => {
     .post('/api/v1/cortes')
     .send({ ...(await datosCorte()), modeloVersionId: v.body.data.id, tallas: [1], cortePorTalla: [100] });
   const corte = (await request(app).post(`/api/v1/cortes/${creado.body.data.id}/abrir`)).body.data;
+  // el empaque se gana en su fecha (se hace después de lavandería): el 20/03
   const asignar = (opId: string, operarioId: string) =>
     request(app)
       .put(`/api/v1/cortes/${corte.id}/operaciones/${opId}/asignaciones`)
-      .send({ asignaciones: [{ operarioId, cantidad: 100 }] });
+      .send({ asignaciones: [{ operarioId, cantidad: 100, fecha: dia(20) }] });
   await asignar(corte.operaciones[0].id, ids.COS);
   await asignar(corte.operaciones[1].id, ids.AYU);
   const cierre = await request(app)

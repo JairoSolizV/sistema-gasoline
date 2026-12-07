@@ -107,6 +107,7 @@ export const rendicionService = {
         esMaestroExterno: a.esMaestroExterno,
         tarifaEfectiva: a.tarifaEfectiva,
         total: a.total,
+        fecha: a.fecha ? dateADia(a.fecha) : null,
       };
       corte.operaciones.push(op);
       corte.totalCorte += a.total;

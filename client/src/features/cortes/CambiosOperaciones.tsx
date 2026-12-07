@@ -49,6 +49,7 @@ export function GrupoCorte({
   ops,
   operarios,
   editable,
+  asignarCerrado = false,
   plegado,
   onPlegar,
   onAsignarGrupo,
@@ -63,6 +64,8 @@ export function GrupoCorte({
   ops: CorteOperacionDTO[];
   operarios: OperarioDTO[];
   editable: boolean;
+  // empaque con el corte cerrado: se asignan operarios, pero no se toca la estructura
+  asignarCerrado?: boolean;
   plegado: boolean;
   onPlegar: () => void;
   onAsignarGrupo: (operarioId: string) => void;
@@ -114,7 +117,7 @@ export function GrupoCorte({
         <span className="mono ml-auto text-xs text-gray-500">
           Σ CT Bs {formatBs(ops.reduce((a, o) => a + o.ct, 0))}
         </span>
-        {editable && (
+        {(editable || asignarCerrado) && (
           <select
             value=""
             onChange={(e) => {
@@ -170,6 +173,7 @@ export function GrupoCorte({
                 operarios={operarios}
                 curva={curvaTallas(corte)}
                 editable={editable}
+                asignable={editable || asignarCerrado}
                 manija={editable ? manija(op.id) : undefined}
                 onEditar={editable ? () => onEditar(op) : undefined}
                 onQuitar={editable ? () => onQuitar(op) : undefined}

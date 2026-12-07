@@ -464,14 +464,22 @@ function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumo
 
   // cuántos ítems tiene cada cuenta (para dimensionarla de un vistazo)
   const cuantas = (s: Seccion) => seccionDeFila.filter((x) => x === s).length;
-  const itemsMano = [manoDeObra, servicioCorte, empaque].filter((m) => (m ?? 0) > 0).length;
+  // el EMPAQUE es un servicio (como lavandería o bordado; pedido del dueño
+  // 2026-12-03): va en la cuenta Servicios, no en Mano de obra
+  const itemsMano = [manoDeObra, servicioCorte].filter((m) => (m ?? 0) > 0).length;
+  const itemsEmpaque = (empaque ?? 0) > 0 ? 1 : 0;
   const itemsFijos = fijos?.presupuestoDetalle.length ?? 0;
   const resumen: ResumenCuenta[] = [
     { cuenta: 'mp', titulo: 'Materia prima', monto: subtotal('mp'), cantidad: cuantas('mp') },
-    { cuenta: 'mano', titulo: 'Mano de obra', monto: (manoDeObra ?? 0) + (empaque ?? 0) + servicioCorte, cantidad: itemsMano },
+    { cuenta: 'mano', titulo: 'Mano de obra', monto: (manoDeObra ?? 0) + servicioCorte, cantidad: itemsMano },
     { cuenta: 'insumos', titulo: 'Insumos', monto: subtotal('insumos'), cantidad: cuantas('insumos') },
     { cuenta: 'avios', titulo: 'Avíos', monto: subtotal('avios'), cantidad: cuantas('avios') },
-    { cuenta: 'servicios', titulo: 'Servicios', monto: subtotal('servicios'), cantidad: cuantas('servicios') },
+    {
+      cuenta: 'servicios',
+      titulo: 'Servicios',
+      monto: subtotal('servicios') + (empaque ?? 0),
+      cantidad: cuantas('servicios') + itemsEmpaque,
+    },
     ...(cuantas('logistica') > 0
       ? [{ cuenta: 'logistica' as const, titulo: 'Logística', monto: subtotal('logistica'), cantidad: cuantas('logistica') }]
       : []),
@@ -590,14 +598,15 @@ function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumo
             ctx={{ porId, hiloFicha, calculo, opcionesInsumo, cambiarFila, setFilas, agregar }}
           />
 
-          {/* mano de obra: del modelo (CT) o a mano, servicio de corte y empaque */}
+          {/* mano de obra: costura del modelo (CT) o a mano y servicio de corte;
+              el empaque va en Servicios */}
           <tbody className={`border-l-4 ${COLOR_CUENTA.mano.franja}`}>
             <EncabezadoSeccion
               titulo="Mano de obra"
               color={COLOR_CUENTA.mano}
               cantidad={itemsMano}
               columnas={[vinculado ? 'Del modelo vinculado' : 'Escrita a mano', '', '', '']}
-              subtotal={(manoDeObra ?? 0) + (empaque ?? 0) + servicioCorte}
+              subtotal={(manoDeObra ?? 0) + servicioCorte}
             />
             <FilaFija
               concepto="Costura"
@@ -626,21 +635,6 @@ function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumo
               }
               monto={servicioCorte}
             />
-            <FilaFija
-              concepto="Empaque"
-              detalle={
-                vinculado ? (
-                  <span className="text-xs text-gray-500">Σ CT de las operaciones de empaque</span>
-                ) : (
-                  <span className="flex items-center gap-1.5 text-xs text-gray-500">
-                    Bs
-                    <input value={empaqueBs} onChange={(e) => setEmpaqueBs(e.target.value)} inputMode="decimal" className={`${claseCorto} w-24`} />
-                    por prenda
-                  </span>
-                )
-              }
-              monto={empaque}
-            />
           </tbody>
 
           {SECCIONES.slice(1).map((sec) =>
@@ -650,8 +644,33 @@ function Editor({ ficha, insumos }: { ficha: FichaCostoDetalleDTO | null; insumo
                 sec={sec}
                 filas={filas}
                 seccionDeFila={seccionDeFila}
-                subtotal={subtotal(sec.id)}
+                subtotal={subtotal(sec.id) + (sec.id === 'servicios' ? (empaque ?? 0) : 0)}
                 ctx={{ porId, hiloFicha, calculo, opcionesInsumo, cambiarFila, setFilas, agregar }}
+                // el empaque es un servicio más (después de lavandería)
+                fijas={
+                  sec.id === 'servicios'
+                    ? {
+                        cantidad: itemsEmpaque,
+                        filas: (
+                          <FilaFija
+                            concepto="Empaque"
+                            detalle={
+                              vinculado ? (
+                                <span className="text-xs text-gray-500">Σ CT de las operaciones de empaque del modelo</span>
+                              ) : (
+                                <span className="flex items-center gap-1.5 text-xs text-gray-500">
+                                  Bs
+                                  <input value={empaqueBs} onChange={(e) => setEmpaqueBs(e.target.value)} inputMode="decimal" className={`${claseCorto} w-24`} />
+                                  por prenda
+                                </span>
+                              )
+                            }
+                            monto={empaque}
+                          />
+                        ),
+                      }
+                    : undefined
+                }
               />
             ),
           )}
@@ -979,12 +998,15 @@ function SeccionLineas({
   seccionDeFila,
   subtotal,
   ctx,
+  fijas,
 }: {
   sec: (typeof SECCIONES)[number];
   filas: Fila[];
   seccionDeFila: Seccion[];
   subtotal: number;
   ctx: ContextoFilas;
+  // filas que no son líneas de insumo (ej. el empaque en Servicios)
+  fijas?: { filas: ReactNode; cantidad: number };
 }) {
   const indices = filas.map((_, i) => i).filter((i) => seccionDeFila[i] === sec.id);
   return (
@@ -992,7 +1014,7 @@ function SeccionLineas({
       <EncabezadoSeccion
         titulo={sec.titulo}
         color={COLOR_CUENTA[sec.id]}
-        cantidad={indices.length}
+        cantidad={indices.length + (fijas?.cantidad ?? 0)}
         columnas={sec.columnas}
         subtotal={subtotal}
         acciones={sec.agregar.map((a) => (
@@ -1001,6 +1023,7 @@ function SeccionLineas({
           </button>
         ))}
       />
+      {fijas?.filas}
       {indices.map((i) => {
         const f = filas[i];
         const ins = ctx.porId.get(f.insumoId);
@@ -1020,7 +1043,7 @@ function SeccionLineas({
           />
         );
       })}
-      {indices.length === 0 && (
+      {indices.length === 0 && !fijas && (
         <tr className="print:hidden">
           <td colSpan={7} className="px-4 py-2 text-xs text-gray-400">
             {sec.vacia}

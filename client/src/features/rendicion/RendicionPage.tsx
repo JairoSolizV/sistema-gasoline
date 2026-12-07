@@ -160,7 +160,7 @@ function Detalle({ data, nombreMes }: { data: RendicionDTO; nombreMes: string })
             </span>
             <span className="mono">Bs {formatBs(ganadoDe(data, 'empaque'))}</span>
           </h2>
-          <ListaCortes cortes={data.empaque} vacio="" />
+          <ListaCortes cortes={data.empaque} vacio="" deEmpaque />
         </>
       )}
 
@@ -386,7 +386,16 @@ const fechaDia = (dia: string) =>
   });
 
 /** Cortes de la sección (costura o empaque) con las operaciones de ESTE operario. */
-function ListaCortes({ cortes, vacio }: { cortes: RendicionCorteDTO[]; vacio: string }) {
+// el empaque se gana en la fecha de cada operación (no al cerrar el corte)
+function ListaCortes({
+  cortes,
+  vacio,
+  deEmpaque = false,
+}: {
+  cortes: RendicionCorteDTO[];
+  vacio: string;
+  deEmpaque?: boolean;
+}) {
   return cortes.length === 0 ? (
     <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
       {vacio}
@@ -402,7 +411,7 @@ function ListaCortes({ cortes, vacio }: { cortes: RendicionCorteDTO[]; vacio: st
                 v{c.numeroVersion}
                 {` · COD ${c.codigo}`}
               </span>
-              {c.fechaCierre && (
+              {c.fechaCierre && !deEmpaque && (
                 <span className="ml-2 text-xs text-gray-500">
                   cerrado {new Date(c.fechaCierre).toLocaleDateString('es-BO')}
                 </span>
@@ -415,7 +424,12 @@ function ListaCortes({ cortes, vacio }: { cortes: RendicionCorteDTO[]; vacio: st
               {c.operaciones.map((op, i) => (
                 <tr key={i} className="border-b border-gray-200/70 even:bg-slate-100 last:border-0">
                   <td className="w-14 px-5 py-2 text-gray-400">{op.n ?? '—'}</td>
-                  <td className="px-3 py-2 text-gray-600">{op.grupo}</td>
+                  <td className="px-3 py-2 text-gray-600">
+                    {op.grupo}
+                    {op.fecha && (
+                      <span className="mono ml-1 text-xs text-gray-400">· {op.fecha.split('-').reverse().join('/')}</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 font-medium">
                     {op.proceso}
                     {op.pieza && <span className="font-normal text-gray-500"> · {op.pieza}</span>}

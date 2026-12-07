@@ -26,6 +26,7 @@ import type {
   TotalPorOperarioDTO,
 } from '@taller/shared';
 import {
+  dateADia,
   diaADate,
   ETIQUETA_PROCESO,
   tallasEspecialesPorDefecto,
@@ -42,6 +43,7 @@ import {
   validarTallasAsignadas,
 } from '../../domain/validaciones.js';
 import { AppError } from '../../middleware/errors.js';
+import { hoyEnBolivia } from '../../lib/hoy.js';
 import { exigirFechaSinLiquidar, predicadoLiquidado } from '../liquidacion/guards.js';
 import { exigirOperariosHabilitados } from '../operarios/habilitados.js';
 import { tiemposDeOperaciones } from '../catalogo/tiempos.js';
@@ -115,6 +117,7 @@ function aDetalleDTO(
       tarifaEfectiva: a.tarifaEfectiva,
       total: a.total,
       tallas: a.tallas,
+      fecha: a.fecha ? dateADia(a.fecha) : null,
     }));
     return {
       id: op.id,
@@ -137,8 +140,10 @@ function aDetalleDTO(
     };
   });
 
+  // lo que cobra cada uno por la COSTURA de este corte (al cerrarlo); el
+  // empaque se gana aparte, en su fecha (2026-12-03)
   const porOperario = new Map<string, TotalPorOperarioDTO>();
-  for (const op of operaciones) {
+  for (const op of operaciones.filter((o) => !o.esEmpaque)) {
     for (const a of op.asignaciones) {
       const previo = porOperario.get(a.operarioId) ?? {
         operarioId: a.operarioId,
@@ -239,6 +244,44 @@ async function corteAbiertoOError(corteId: string): Promise<CorteConDetalle> {
     throw new AppError('ESTADO_INVALIDO', 'El corte ya está cerrado y no se puede editar', 409);
   }
   return corte;
+}
+
+/** Corte donde se pueden cargar operarios: abierto; o, para el EMPAQUE, también
+ *  cerrado (se hace después de lavandería). Nunca en borrador ni histórico. */
+async function corteParaAsignar(corteId: string, esEmpaque: boolean): Promise<CorteConDetalle> {
+  if (!esEmpaque) return corteAbiertoOError(corteId);
+  const corte = await cortesRepository.obtenerDetalle(corteId);
+  if (!corte) throw new AppError('NO_ENCONTRADO', 'Corte no encontrado', 404);
+  if (corte.estado === 'borrador') {
+    throw new AppError('ESTADO_INVALIDO', 'El corte está en borrador; abrilo primero', 409);
+  }
+  exigirNoHistorico(corte);
+  return corte;
+}
+
+/** El empaque se gana en su fecha: lo de un mes ya liquidado no se toca (debe
+ *  quedar igual) y lo nuevo o cambiado no puede caer en un mes liquidado. */
+async function exigirEmpaqueSinMesLiquidado(
+  anteriores: { operarioId: string; cantidad: number; esMaestroExterno: boolean; diferencial: number; tallas: number[]; fecha: Date | null }[],
+  nuevas: { operarioId?: string; cantidad?: number; esMaestroExterno?: boolean; diferencial?: number; tallas?: number[]; fecha: Date | null }[],
+): Promise<void> {
+  const liquidado = await predicadoLiquidado();
+  const clave = (a: (typeof nuevas)[number]) =>
+    JSON.stringify([a.operarioId, a.cantidad, a.esMaestroExterno, a.diferencial, a.tallas, a.fecha && dateADia(a.fecha)]);
+  const claveNuevas = new Set(nuevas.map(clave));
+  const claveAnteriores = new Set(anteriores.map(clave));
+  for (const a of anteriores) {
+    if (a.fecha && liquidado(a.fecha) && !claveNuevas.has(clave(a))) {
+      throw new AppError(
+        'MES_LIQUIDADO',
+        `No se puede cambiar el empaque del ${dateADia(a.fecha)}: ese mes ya se liquidó`,
+        409,
+      );
+    }
+  }
+  for (const n of nuevas) {
+    if (n.fecha && !claveAnteriores.has(clave(n))) await exigirFechaSinLiquidar(n.fecha, 'registrar empaque');
+  }
 }
 
 async function corteNoCerradoOError(corteId: string): Promise<CorteConDetalle> {
@@ -483,11 +526,13 @@ export const cortesService = {
     corteOperacionId: string,
     input: ReemplazarAsignacionesInput,
   ): Promise<CorteDetalleDTO> {
-    const corte = await corteAbiertoOError(corteId);
     const operacion = await cortesRepository.obtenerCorteOperacion(corteOperacionId);
     if (!operacion || operacion.corteId !== corteId) {
       throw new AppError('NO_ENCONTRADO', 'Operación del corte no encontrada', 404);
     }
+    // el empaque se carga también con el corte cerrado (va después de lavandería)
+    const corte = await corteParaAsignar(corteId, operacion.esEmpaque);
+    const anteriores = corte.operaciones.find((o) => o.id === corteOperacionId)?.asignaciones ?? [];
     // tallas que hizo cada uno (opcionales): del corte, sin repetirse, y la
     // cantidad = prendas de esas tallas
     const errorTallas = validarTallasAsignadas(
@@ -516,8 +561,11 @@ export const cortesService = {
         tarifaEfectiva: tarifa,
         total: totalAsignacion(a.cantidad, tarifa),
         tallas: [...a.tallas].sort((x, y) => x - y),
+        // empaque: se gana el día que se hizo (hoy si no viene); costura: al cerrar
+        fecha: operacion.esEmpaque ? diaADate(a.fecha ?? hoyEnBolivia()) : null,
       };
     });
+    if (operacion.esEmpaque) await exigirEmpaqueSinMesLiquidado(anteriores, filas);
 
     const { estado } = validarSumaExacta(
       filas.map((f) => f.cantidad),
@@ -528,12 +576,19 @@ export const cortesService = {
   },
 
   async asignarGrupo(corteId: string, input: AsignarGrupoInput): Promise<CorteDetalleDTO> {
-    const corte = await corteAbiertoOError(corteId);
-    // hace el grupo entero: todas las tallas del corte son suyas
-    const tallas = curvaTallas(tallasDelCorte(corte)).map((t) => t.talla);
     const operaciones = await cortesRepository.listarOperacionesDeGrupo(corteId, input.grupo);
     if (operaciones.length === 0) {
       throw new AppError('NO_ENCONTRADO', `El corte no tiene grupo "${input.grupo}"`, 404);
+    }
+    // un grupo todo de empaque se asigna también con el corte cerrado
+    const deEmpaque = operaciones.every((o) => o.esEmpaque);
+    const corte = await corteParaAsignar(corteId, deEmpaque);
+    // hace el grupo entero: todas las tallas del corte son suyas
+    const tallas = curvaTallas(tallasDelCorte(corte)).map((t) => t.talla);
+    const hoy = diaADate(hoyEnBolivia());
+    for (const op of operaciones.filter((o) => o.esEmpaque)) {
+      const anteriores = corte.operaciones.find((o) => o.id === op.id)?.asignaciones ?? [];
+      await exigirEmpaqueSinMesLiquidado(anteriores, [{ fecha: hoy }]);
     }
     await exigirOperariosHabilitados(
       [input.operarioId],
@@ -557,6 +612,7 @@ export const cortesService = {
             tarifaEfectiva: tarifa,
             total: totalAsignacion(op.cantidadObjetivo, tarifa),
             tallas,
+            fecha: op.esEmpaque ? hoy : null,
           },
         };
       }),
@@ -566,13 +622,15 @@ export const cortesService = {
 
   async cerrar(corteId: string, input: CerrarCorteInput): Promise<CorteDetalleDTO> {
     const corte = await corteAbiertoOError(corteId);
-    const estados = corte.operaciones.map((o) => o.estado);
+    // solo la COSTURA: el empaque se hace después de lavandería y se gana en su
+    // propia fecha, así que no frena el cierre (pedido del dueño 2026-12-03)
+    const estados = corte.operaciones.filter((o) => !o.esEmpaque).map((o) => o.estado);
     if (!puedeCerrarCorte(estados)) {
       const sinAsignar = estados.filter((e) => e === 'sin_asignar').length;
       const parciales = estados.filter((e) => e === 'parcial').length;
       throw new AppError(
         'CORTE_INCOMPLETO',
-        `No se puede cerrar: ${sinAsignar} operaciones sin asignar y ${parciales} con descuadre`,
+        `No se puede cerrar: ${sinAsignar} operaciones de costura sin asignar y ${parciales} con descuadre`,
         409,
       );
     }
@@ -632,8 +690,29 @@ export const cortesService = {
     if (!op) throw new AppError('NO_ENCONTRADO', 'Operación del corte no encontrada', 404);
     const campos = camposCambiados(op, input);
     if (campos.length === 0) return detalle(corteId);
+    // costura y empaque se ganan en fechas distintas: pasar de una a otra con
+    // operarios cargados movería plata de un mes a otro
+    if (campos.some((c) => c.campo === 'esEmpaque') && op.asignaciones.length > 0) {
+      throw new AppError(
+        'VALIDACION',
+        'Para pasar la operación de costura a empaque (o al revés) quitá primero sus operarios',
+        400,
+      );
+    }
 
     const ct = input.ct ?? op.ct;
+    if (ct !== op.ct && op.esEmpaque) {
+      // el empaque de un mes ya liquidado no cambia de precio
+      const liquidado = await predicadoLiquidado();
+      const cerrada = op.asignaciones.find((a) => a.fecha && liquidado(a.fecha));
+      if (cerrada) {
+        throw new AppError(
+          'MES_LIQUIDADO',
+          `No se puede cambiar el CT: hay empaque del ${dateADia(cerrada.fecha!)}, en un mes ya liquidado`,
+          409,
+        );
+      }
+    }
     const asignaciones =
       ct === op.ct
         ? []

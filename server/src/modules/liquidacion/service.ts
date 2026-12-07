@@ -49,7 +49,9 @@ async function movimientosDelMes(anio: number, mes: number): Promise<Movimientos
     esEmpaque: a.corteOperacion.esEmpaque,
     operarioId: a.operarioId,
     total: a.total,
-    fecha: a.corteOperacion.corte.fechaCierre!, // el repo filtra cortes cerrados
+    // empaque: el día que se hizo; costura (y empaque viejo sin fecha): el
+    // cierre del corte (el repo ya filtra por mes)
+    fecha: a.fecha ?? a.corteOperacion.corte.fechaCierre!,
     corteId: a.corteOperacion.corteId,
   }));
   return {

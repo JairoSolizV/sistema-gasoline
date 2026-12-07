@@ -11,6 +11,7 @@ import { ErrorApi } from '../../api/client';
 import { MarcaEmpaque } from '../../components/MarcaEmpaque';
 import { etiquetaOperacion } from './estados';
 import { OpcionesOperario } from './OpcionesOperario';
+import { hoyLocalISO } from '../../lib/fechas';
 
 // Diferencial por defecto SOLO para el feedback en vivo; el que vale lo pone el
 // server desde Configuración al guardar (CA-4.1/4.3).
@@ -24,6 +25,7 @@ interface FilaEditor {
   maestro: boolean;
   difBs: string; // vacío = usar el de configuración
   tallas: number[]; // tallas que hizo ([] = sin marcar; con tallas, la cantidad sale de ellas)
+  fecha: string; // solo empaque: día en que lo hizo ('aaaa-mm-dd'; se gana ese día)
 }
 
 /** Columnas de la tabla de operaciones: ⠿ · N · máquina · operación · CT ·
@@ -46,6 +48,7 @@ function desdeDTO(op: CorteOperacionDTO): FilaEditor[] {
     maestro: a.esMaestroExterno,
     difBs: a.esMaestroExterno ? formatBs(a.diferencial).replace(/ /g, '') : '',
     tallas: a.tallas ?? [],
+    fecha: a.fecha ?? hoyLocalISO(),
   }));
 }
 
@@ -55,6 +58,7 @@ export function OperacionFila({
   operarios,
   curva,
   editable,
+  asignable,
   manija,
   onEditar,
   onQuitar,
@@ -65,11 +69,15 @@ export function OperacionFila({
   // curva de tallas del corte: al asignar se marca qué tallas hizo cada uno
   curva: PrendasTalla[];
   editable: boolean;
+  // se pueden cargar operarios (por defecto = editable; el empaque también con
+  // el corte cerrado, porque se hace después de lavandería)
+  asignable?: boolean;
   // cambios de último momento (solo con el corte abierto)
   manija?: HTMLAttributes<HTMLSpanElement>;
   onEditar?: () => void;
   onQuitar?: () => void;
 }) {
+  const puedeAsignar = asignable ?? editable;
   const guardar = useReemplazarAsignaciones();
   const [filas, setFilas] = useState<FilaEditor[]>(() => desdeDTO(op));
   const [sucio, setSucio] = useState(false);
@@ -117,7 +125,9 @@ export function OperacionFila({
   const conAcciones = !!(onEditar || onQuitar);
   const grilla = { display: 'grid', gridTemplateColumns: columnasOperacion(conAcciones), columnGap: '0.75rem' };
 
-  const filasValidas = filas.every((f) => f.operarioId !== '' && entero(f.cantidad) >= 1);
+  const filasValidas = filas.every(
+    (f) => f.operarioId !== '' && entero(f.cantidad) >= 1 && (!op.esEmpaque || f.fecha !== ''),
+  );
 
   const onGuardar = async () => {
     await guardar.mutateAsync({
@@ -130,6 +140,7 @@ export function OperacionFila({
           esMaestroExterno: f.maestro,
           ...(f.maestro && PATRON_BS.test(f.difBs) ? { diferencial: aCentavos(f.difBs) } : {}),
           tallas: f.tallas,
+          ...(op.esEmpaque ? { fecha: f.fecha } : {}),
         })),
       },
     });
@@ -215,7 +226,7 @@ export function OperacionFila({
       <div className="mt-1.5 space-y-1">
         {/* al cargar, los operarios van de a dos por renglón si entran (con 4
             operarios la operación ocupa 2 renglones en vez de 4) */}
-        {editable && filas.length > 0 && (
+        {puedeAsignar && filas.length > 0 && (
           <div style={grilla}>
             <div
               className="grid gap-x-4 gap-y-1 [grid-template-columns:repeat(auto-fill,minmax(24rem,1fr))]"
@@ -278,9 +289,22 @@ export function OperacionFila({
                 >
                   ✕
                 </button>
-                {curva.length > 0 && (
+                {(curva.length > 0 || op.esEmpaque) && (
                   <div className="flex basis-full flex-wrap items-center gap-1 pl-0.5">
-                    <span className="text-[11px] text-gray-400">tallas</span>
+                    {/* el empaque se gana el día que se hizo (no al cerrar el corte) */}
+                    {op.esEmpaque && (
+                      <label className="mr-2 flex items-center gap-1 text-[11px] text-gray-400">
+                        día
+                        <input
+                          type="date"
+                          value={f.fecha}
+                          onChange={(e) => cambiar(i, { fecha: e.target.value })}
+                          title="Día en que hizo el empaque: se le paga en esa fecha"
+                          className="mono rounded border border-gray-300 px-1 py-px text-[11px] text-gray-700 outline-none focus:border-acento"
+                        />
+                      </label>
+                    )}
+                    {curva.length > 0 && <span className="text-[11px] text-gray-400">tallas</span>}
                     {curva.map(({ talla, prendas }) => {
                       const dueno = duenoTalla.get(talla);
                       const mia = dueno === i;
@@ -314,7 +338,7 @@ export function OperacionFila({
             </div>
           </div>
         )}
-        {!editable &&
+        {!puedeAsignar &&
           filas.map((f, i) => (
             // operario debajo de la operación, piezas bajo el CT y monto bajo el total
             <div key={i} className="items-center text-[13px] text-gray-600" style={grilla}>
@@ -333,6 +357,11 @@ export function OperacionFila({
                     T {f.tallas.join(' · ')}
                   </span>
                 )}
+                {op.esEmpaque && op.asignaciones[i]?.fecha && (
+                  <span className="mono text-[11px] text-gray-500" title="Día en que hizo el empaque">
+                    {op.asignaciones[i].fecha!.split('-').reverse().join('/')}
+                  </span>
+                )}
               </span>
               <span className="mono text-right">{f.cantidad} pzas</span>
               <span />
@@ -342,12 +371,12 @@ export function OperacionFila({
             </div>
           ))}
 
-        {editable && (
+        {puedeAsignar && (
           <div className="flex items-center gap-3 pt-0.5" style={{ paddingLeft: 'calc(7.75rem + 2.25rem)' /* ⠿ + N + máquina + 3 huecos */ }}>
             {filas.length < MAX_OPERARIOS && (
               <button
                 onClick={() => {
-                  setFilas((fs) => [...fs, { operarioId: '', cantidad: '', maestro: false, difBs: '', tallas: [] }]);
+                  setFilas((fs) => [...fs, { operarioId: '', cantidad: '', maestro: false, difBs: '', tallas: [], fecha: hoyLocalISO() }]);
                   setSucio(true);
                 }}
                 className="text-[12px] font-medium text-acento hover:underline"

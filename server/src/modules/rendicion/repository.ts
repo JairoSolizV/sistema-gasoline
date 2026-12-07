@@ -1,23 +1,21 @@
 // Único acceso a Prisma del módulo. TODAS las consultas están filtradas por
 // operarioId: es la garantía de privacidad (CA-7.1/7.2) en el origen de los datos.
 import { prisma } from '../../lib/prisma.js';
-import { rangoMesUTC } from '../liquidacion/repository.js';
+import { rangoMesUTC, whereGanadoDelMes } from '../liquidacion/repository.js';
 
 export const rendicionRepository = {
   operario(id: string) {
     return prisma.operario.findUnique({ where: { id } });
   },
 
-  /** Asignaciones de ESTE operario en cortes cerrados con fechaCierre en el mes,
-   *  con el detalle de su operación y el corte. No trae datos de otros operarios. */
+  /** Asignaciones de ESTE operario ganadas en el mes (costura: cortes cerrados
+   *  con fechaCierre en el mes; empaque: por su propia fecha), con el detalle de
+   *  su operación y el corte. No trae datos de otros operarios. */
   asignacionesDelOperario(operarioId: string, anio: number, mes: number) {
-    const { inicio, fin } = rangoMesUTC(anio, mes);
     return prisma.asignacion.findMany({
-      where: {
-        operarioId,
-        corteOperacion: { corte: { estado: 'cerrado', fechaCierre: { gte: inicio, lt: fin } } },
-      },
+      where: { operarioId, ...whereGanadoDelMes(anio, mes) },
       select: {
+        fecha: true,
         cantidad: true,
         esMaestroExterno: true,
         tarifaEfectiva: true,

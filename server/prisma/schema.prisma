@@ -283,6 +283,9 @@ model Asignacion {
   // tallas que hizo (opcional, informativo: quién hizo cada talla si llega una
   // falla). Si se marcan, cantidad = prendas de esas tallas (corte + plus).
   tallas           Int[]          @default([])
+  // EMPAQUE (2026-12-03): día en que se hizo; se gana en esa fecha, aparte del
+  // cierre del corte (se hace después de lavandería). null en costura.
+  fecha            DateTime?      @db.Date
 
   @@index([operarioId])
 }

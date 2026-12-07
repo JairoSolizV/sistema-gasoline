@@ -106,6 +106,9 @@ export const asignacionInputSchema = z.object({
   diferencial: z.number().int().min(0).optional(),
   // tallas que hizo (opcional): si llega una falla, se sabe quién la hizo
   tallas: z.array(z.number().int().min(0)).max(40).default([]),
+  // solo EMPAQUE: día en que lo hizo (se gana en esa fecha); hoy si no se envía.
+  // En costura se ignora (la costura se gana al cerrar el corte).
+  fecha: z.string().refine(esDiaValido, 'Fecha inválida (aaaa-mm-dd)').optional(),
 });
 
 export const reemplazarAsignacionesSchema = z.object({

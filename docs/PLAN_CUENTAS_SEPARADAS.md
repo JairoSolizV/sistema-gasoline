@@ -22,7 +22,7 @@ bordado.
    | Cuenta | Qué se gana | Cuándo |
    |---|---|---|
    | **Operaciones** | operaciones de costura del corte | al cerrar el corte (`fechaCierre`) |
-   | **Empaque** | operaciones marcadas como empaque | al cerrar el corte |
+   | **Empaque** | operaciones marcadas como empaque (servicio después de lavandería) | fecha de cada empaque (desde 2026-12-03; antes, al cerrar el corte) |
    | **Servicio de corte** | búsqueda, trazado, doblado, corte, clasificación | fecha de cada trabajo |
    | **Moldes** | moldes nuevos y modificaciones | fecha del pago de moldes |
    | **Sueldo** | sueldo semanal de ayudantes | fecha de asistencia |
