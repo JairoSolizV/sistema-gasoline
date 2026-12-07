@@ -86,6 +86,39 @@ docker compose up --build
 4. Desde el otro equipo: `http://<esa IP>:8080`. Si el router cambia la IP, se vuelve a mirar con
    `ipconfig` (o se reserva la IP en el router).
 
+## Respaldos
+
+`scripts/respaldo.ps1` saca un respaldo de la base (con Docker corriendo) en
+`backups/auto/taller_pagos_AAAA-MM-DD_HHMM.dump`, comprueba que se puede leer, borra los de más de
+30 días y anota el resultado en `backups/auto/respaldo.log`. La carpeta `backups/` no se sube a
+GitHub (tiene datos reales).
+
+- **A mano:** `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\respaldo.ps1`
+- **Con copia fuera de la PC** (USB o carpeta de Google Drive): agregar `-CopiaExtra "E:\Respaldos taller"`.
+  Si el USB no está conectado, deja solo la copia local y lo anota como AVISO.
+- **Todos los días solo:** una tarea del Programador de tareas de Windows que corre el script a
+  las 21:00 (si la PC estaba apagada, corre al prenderla). Se crea una vez desde PowerShell
+  (como el usuario normal, con la ruta real del proyecto):
+
+  ```powershell
+  $script = "C:\Users\...\sistema-gasoline\scripts\respaldo.ps1"
+  $accion = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
+  $cuando = New-ScheduledTaskTrigger -Daily -At 21:00
+  $opciones = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+  Register-ScheduledTask -TaskName 'Respaldo taller' -Action $accion -Trigger $cuando -Settings $opciones -Description 'Respaldo diario de la base del taller'
+  ```
+
+  Para probarla: `Start-ScheduledTask 'Respaldo taller'` y mirar `backups/auto/respaldo.log`.
+
+**Restaurar** (pisa la base actual; primero sacá un respaldo de cómo está ahora):
+
+```powershell
+docker stop taller-server
+docker cp backups\auto\taller_pagos_AAAA-MM-DD_HHMM.dump taller-postgres:/tmp/r.dump
+docker exec taller-postgres pg_restore -U taller -d taller_pagos --clean --if-exists --no-owner /tmp/r.dump
+docker start taller-server
+```
+
 ## Tests
 
 ```
