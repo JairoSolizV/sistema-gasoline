@@ -737,8 +737,9 @@ export const cortesService = {
     return detalle(corteId);
   },
 
-  /** Operación extra solo para este corte: empieza sin asignar, así que hay que
-   *  asignarla (suma exacta) antes de poder cerrar. */
+  /** Operación extra solo para este corte: empieza sin asignar. Si es de
+   *  costura hay que asignarla (suma exacta) antes de poder cerrar; el empaque
+   *  no frena el cierre (se hace después de lavandería). */
   async agregarOperacion(corteId: string, input: OperacionInput): Promise<CorteDetalleDTO> {
     const corte = await corteAbiertoOError(corteId);
     const datos = {
